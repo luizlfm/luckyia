@@ -69,6 +69,18 @@ export type Intent =
 // "Lucky" falado "Lúqui" (som de Luke): o Chrome escreve de vários jeitos.
 export const WAKE_WORD = /\b(lucky|luke|luk|luc|luck|lucki|luki|luky|lukey|luqui|lúqui|luque|lúque|look|luckie)\b/i;
 
+/**
+ * Uma palavra soa como "Lucky"/"Lúqui"? Aceita os jeitos que a transcrição escreve:
+ * Lucky, Luqui, Lúqui, Luki, Lukki, Luke, Luck, Lucke, Loki, Lóqui, Lack, Laki, Look, Lucchi…
+ * (não pega palavras comuns como "luca", "louca", "lugar", "loja").
+ */
+export function isWakeWord(word: string): boolean {
+  const w = word.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!w || w.length > 8) return false;
+  if (/^(look|luke|luc)$/.test(w)) return true;
+  return /^l(u|o|a|ou|oo|uu)(c|k|ck|kk|cc|q|qu|ch|cch|kh)(i|y|e|ie|ey|ee|ii)?s?$/.test(w);
+}
+
 /** O texto é só o chamado ("LUCKY", "Aurora"…), sem pedido. */
 export function isOnlyWakeWord(text: string): boolean {
   return normalize(text).replace(/^(ei|hey|ola|oi)\s+/, '').split(' ').length === 1 && WAKE_WORD.test(text.trim());

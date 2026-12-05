@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, Input, NgZone, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, firstValueFrom, of, timer } from 'rxjs';
-import { Intent, WAKE_WORD, interpret, isOnlyWakeWord, looksLikeQuestion, normalize } from './auron-brain';
+import { Intent, WAKE_WORD, interpret, isOnlyWakeWord, isWakeWord, looksLikeQuestion, normalize } from './auron-brain';
 import { AuronKnowledgeBase, KB_URL, KnowledgeBaseFile } from './auron-kb';
 import { RouteMap } from './auron-route-map.component';
 import { spokenIndex } from './auron-voice-form';
@@ -3163,7 +3163,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       if (loop !== this.wakeLoop || !heard) { restore(); return; }
       // "Lucky" tem que ser a primeira palavra (ou depois de "ei/oi"): nada de adivinhar
       const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
-      const match = lead && WAKE_WORD.test(lead[1]) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
+      const match = lead && (WAKE_WORD.test(lead[1]) || isWakeWord(lead[1])) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
       if (match) {
         const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
         if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {

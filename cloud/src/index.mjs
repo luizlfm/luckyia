@@ -332,6 +332,8 @@ async function route(request, env, ctx) {
       // repetiu o vocabulário que mandamos (acontece no silêncio)
       const low = text.toLowerCase();
       if (/conversa com o lucky/i.test(text) || [...names].filter((n) => low.includes(n.toLowerCase())).length >= 3) text = '';
+      // diagnóstico temporário da palavra "Lucky" (wrangler tail)
+      console.log(JSON.stringify({ stt: String(result?.text || '').slice(0, 120), kept: text.slice(0, 120), short: shortAnswer, bytes: audio.length, nsp: segments.map((s) => Number(s?.no_speech_prob).toFixed(2)) }));
       return json(200, { ok: true, text });
     }
 
