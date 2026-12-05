@@ -1,4 +1,5 @@
 import { normalize, SOUND_ALIASES } from './auron-brain';
+import { findScreen } from './auron-scenes';
 
 /** Pedidos de música (Spotify) por voz ou texto. */
 export type MusicIntent =
@@ -8,7 +9,30 @@ export type MusicIntent =
   | { kind: 'now' }
   | { kind: 'youtube'; query: string }
   | { kind: 'radio'; query: string }
-  | { kind: 'screen' };
+  | { kind: 'screen'; screen: string; tab?: 'spotify' | 'youtube' | 'mapas' | 'radios' };
+
+const OPEN_VERBS = '(?:abre|abrir|abra|abri|mostra|mostrar|mostre|exibe|exibir|exiba|entra|entrar|entre|acessa|acessar|acesse|vai|va|ir|vamos|leva|leve|me leva|me leve|quero ver|quero|volta|voltar|volte)';
+const APP_TABS: Array<[RegExp, 'spotify' | 'youtube' | 'mapas' | 'radios']> = [
+  [/^(youtube|you tube|iutubi|yutube|videos?)$/, 'youtube'],
+  [/^(spotify|spotifai|musicas?|player)$/, 'spotify'],
+  [/^(mapas?|gps|navegacao|navegador de mapa|google maps|waze|rotas?)$/, 'mapas'],
+  [/^(radios?)$/, 'radios'],
+];
+
+/** "abre a tela do YouTube", "vai para o Spotify", "mostra o mapa", "abre a tela de câmeras"… */
+function parseScreen(text: string): MusicIntent | null {
+  const m = new RegExp(`^(?:por favor )?${OPEN_VERBS}(?: para\\b| pra\\b| pro\\b| ao\\b| na\\b| no\\b| em\\b)?(?: as\\b| os\\b| a\\b| o\\b)?\\s*(?:(tela|aba|pagina|menu|janela|app|aplicativo|area)s?\\b)?(?: das\\b| dos\\b| de\\b| do\\b| da\\b)?(?: as\\b| os\\b| a\\b| o\\b)?\\s*(.+?)(?: por favor| pra mim| para mim| ai| agora)?$`).exec(text);
+  if (!m) return null;
+  const word = m[1];
+  const target = m[2].trim();
+  if (word && /^(inicial|principal|de inicio|inicio)$/.test(target)) return { kind: 'screen', screen: 'inicio' };
+  if (/^(aplicativos|apps|aplicativo)$/.test(target)) return { kind: 'screen', screen: 'apps' };
+  for (const [re, tab] of APP_TABS) if (re.test(target)) return { kind: 'screen', screen: 'apps', tab };
+  // outras telas: só com "tela/aba/página…" no pedido ("abre a porta" é o aparelho, não a tela da trava)
+  if (!word) return null;
+  const screen = findScreen(target);
+  return screen ? { kind: 'screen', screen } : null;
+}
 
 const PLAY_VERBS = '(?:toca|toque|tocar|coloca|coloque|colocar|bota|bote|botar|poe|ponha|play|reproduz|reproduza|quero ouvir|quero escutar|escutar|ouvir)';
 // sons do Arduino: "toca a campainha", "toca o som 3", "toca a sirene"
@@ -24,7 +48,8 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
   const musical = /\b(spotify|musica|musicas|playlist|playlists|cancao|faixa|album|artista|banda|video|videos|youtube|radio)\b/.test(text);
   const isArduinoSound = ARDUINO_SOUND.test(text) || SOUND_ALIASES.some((entry) => entry.words.some((word) => text.includes(word)));
 
-  if (/^(abre|abrir|abra|mostra|mostrar|ir para|vai para)( o| os| a)? (spotify|aplicativos|apps|player|musicas?)$/.test(text)) return { kind: 'screen' };
+  const screen = parseScreen(text);
+  if (screen) return screen;
   if (/\b(que|qual) (musica|cancao|faixa) (e essa|esta tocando|ta tocando|tocando)\b|\bo que (esta|ta) tocando\b/.test(text)) return { kind: 'now' };
 
   // 1) volume vem ANTES de tudo: "coloque o volume em 30" não é "toca …", "aumenta PARA 70" não é "parar"

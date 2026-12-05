@@ -568,8 +568,11 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
 
   private async musicReply(intent: MusicIntent): Promise<Reply> {
     if (intent.kind === 'screen') {
-      this.ui.send({ type: 'screen', id: 'apps' });
-      return { text: 'Abrindo os aplicativos.' };
+      if (intent.tab) this.hub.openTab(intent.tab);
+      this.ui.send({ type: 'screen', id: intent.screen });
+      const tabNames = { spotify: 'o Spotify', youtube: 'o YouTube', mapas: 'os Mapas', radios: 'as Rádios' } as const;
+      const label = intent.tab ? tabNames[intent.tab] : intent.screen === 'apps' ? 'os Aplicativos' : `a tela ${this.screenLabel(intent.screen)}`;
+      return { text: `Pronto, abri ${label}.`, ok: true };
     }
     // ---- YouTube e Rádios (tocam dentro do LUCKY) ----
     if (intent.kind === 'youtube') {
