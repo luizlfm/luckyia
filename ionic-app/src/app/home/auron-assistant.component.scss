@@ -724,3 +724,55 @@
 [data-mood='listening'] .avatar .eye { top: 22px; width: 26px; height: 26px; border: 5px solid #3fe3ff; border-radius: 50%; }
 [data-mood='listening'] .avatar .eye.left { left: 28px; }
 [data-mood='listening'] .avatar .eye.right { right: 28px; }
+/* v2: de frente (igual a imagem): antena central, fones grandes, visor maior */
+.avatar .head { width: 184px; height: 168px; }
+.avatar .visor { width: 146px; height: 98px; margin-top: 2px; }
+.avatar .crest { top: 2px; width: 112px; height: 36px; border-radius: 22px 22px 34px 34px / 14px 14px 30px 30px; }
+.avatar .crest::after { bottom: -9px; width: 54px; height: 4px; }
+/* encaixe da antena no topo */
+.avatar .crest::before {
+  position: absolute; top: -3px; left: 50%; width: 26px; height: 9px; border-radius: 0 0 8px 8px; content: '';
+  background: linear-gradient(180deg, #0b1220, #1e293b); box-shadow: 0 0 0 1px #38bdf8, 0 0 6px rgba(56, 189, 248, 0.8); transform: translateX(-50%);
+}
+.avatar .antenna {
+  top: -36px; left: 50%; width: 8px; height: 38px; border-radius: 3px; transform: translateX(-50%); z-index: 0;
+  background: linear-gradient(90deg, #334155, #f8fafc 40%, #94a3b8 60%, #1e293b);
+}
+.avatar .antenna::after {
+  top: -24px; width: 30px; height: 30px;
+  background: radial-gradient(circle at 35% 28%, #ffffff 0 3px, #bae6fd 5px, #38bdf8 32%, #0284c7 62%, #0c4a6e);
+  box-shadow: 0 0 0 2px rgba(12, 74, 110, 0.9), 0 0 12px #38bdf8, 0 0 26px rgba(14, 165, 233, 0.7);
+}
+/* fones: concha azul com alto-falante + faixa escura metálica encostada na cabeça */
+.avatar .ear, .avatar .ear.right {
+  top: 50%; width: 30px; height: 92px; border-radius: 46% 24% 24% 46% / 50% 30% 30% 50%;
+  background: linear-gradient(90deg, #0c4a6e 0%, #0284c7 22%, #7dd3fc 46%, #38bdf8 62%, #075985 100%);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.85), inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.avatar .ear.left { left: -30px; transform: translateY(-50%); }
+.avatar .ear.right { right: -30px; left: auto; transform: translateY(-50%) scaleX(-1); }
+.avatar .ear::before {
+  position: absolute; top: -8px; bottom: -8px; right: -12px; width: 15px; border-radius: 8px; content: '';
+  background: linear-gradient(90deg, #020617, #64748b 40%, #cbd5e1 52%, #334155 70%, #020617);
+  box-shadow: 0 0 0 1px #000, 0 0 8px rgba(56, 189, 248, 0.45);
+}
+.avatar .ear::after {
+  position: absolute; top: 50%; left: 1px; width: 16px; height: 54px; border-radius: 50%; content: '';
+  background: radial-gradient(ellipse at 50% 50%, #e0f7ff 0 10%, #0ea5e9 11% 22%, #020617 23% 40%, #334155 41% 52%, #38bdf8 53% 68%, #082f49 69%);
+  box-shadow: 0 0 6px rgba(125, 211, 252, 0.8); transform: translateY(-50%);
+}
+.avatar .chin { bottom: 4px; width: 88px; height: 28px; border-radius: 12px 12px 26px 26px / 10px 10px 22px 22px; border: 2px solid #1e293b; border-bottom: 0; }
+.avatar .chin b { width: 40px; height: 11px; }
+/* fones v3: conchas arredondadas com anéis em camadas */
+.avatar .ear, .avatar .ear.right {
+  width: 40px; height: 96px; border-radius: 62% 28% 28% 62% / 50% 36% 36% 50%;
+  background:
+    radial-gradient(ellipse 30% 46% at 22% 50%, rgba(255, 255, 255, 0.0) 60%, rgba(2, 6, 23, 0.55) 62% 70%, transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 30%, transparent 70%, rgba(2, 6, 23, 0.45)),
+    linear-gradient(90deg, #0c4a6e 0 7%, #38bdf8 7% 13%, #075985 13% 18%, #7dd3fc 18% 32%, #0ea5e9 32% 46%, #082f49 46% 50%, #38bdf8 50% 68%, #0369a1 68% 100%);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.9), inset 0 0 0 1.5px rgba(186, 230, 253, 0.5);
+}
+.avatar .ear.left { left: -36px; }
+.avatar .ear.right { right: -36px; }
+.avatar .ear::before { top: -6px; bottom: -6px; right: -11px; width: 17px; border-radius: 10px / 34px; }
+.avatar .ear::after { left: 2px; width: 14px; height: 62px; }
