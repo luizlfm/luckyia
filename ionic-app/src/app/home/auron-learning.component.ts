@@ -5,7 +5,7 @@ import { normalize } from './auron-brain';
 import { Scene, ScenesFile, actionLabel } from './auron-scenes';
 import { AuronScenesService } from './auron-scenes.service';
 import { AuronUiService } from './auron-ui.service';
-import { savedAddress } from './bridge-config';
+import { luckyBase } from './bridge-config';
 
 interface Fact { question: string; answer: string; at: number }
 
@@ -70,7 +70,7 @@ export class AuronLearningComponent implements OnInit, OnDestroy {
   private subscription?: Subscription;
 
   private get bridge(): string {
-    return `http://${savedAddress()}:8766`;
+    return `${luckyBase()}`;
   }
 
   /** Fatos que parecem instruções ("não falar…", "seu nome é…") e não informação: o Lucky não segue ordens guardadas como fato. */

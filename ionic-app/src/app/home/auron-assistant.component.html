@@ -24,7 +24,11 @@
         <input name="miniDraft" type="text" [(ngModel)]="draft" autocomplete="off" placeholder="Fale “Lucky” ou digite…" aria-label="Mensagem para o LUCKY" />
         <button type="submit" class="mini-btn send" [disabled]="!draft.trim()" aria-label="Enviar"><ion-icon name="send" aria-hidden="true"></ion-icon></button>
       </form>
-      <button type="button" class="mini-btn" [class.on]="listening && !wakeMode" [disabled]="!speechSupported" aria-label="Falar com o LUCKY" (click)="toggleListening()"><ion-icon [name]="listening && !wakeMode ? 'stop' : 'mic'" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="mini-btn mic-desk" [class.on]="micActive" [disabled]="!speechSupported" aria-label="Falar com o LUCKY" (click)="toggleListening()"><ion-icon [name]="micActive ? 'stop' : 'mic'" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="mic-face" [class.on]="micActive" [class.speaking]="mood === 'speaking'" [disabled]="!speechSupported" [attr.aria-label]="micActive ? 'Parar de ouvir' : 'Falar com o LUCKY'" (click)="toggleListening()">
+        <span class="mf-ring" aria-hidden="true"></span>
+        <ion-icon [name]="micActive ? 'stop' : 'mic'" aria-hidden="true"></ion-icon>
+      </button>
       @if (miniOpen) {
         <div class="mini-pop" role="dialog" aria-label="Últimas mensagens" (mouseenter)="miniHover = true" (mouseleave)="miniHover = false; scheduleMiniClose()">
           @for (message of recentMessages; track message.id) {
@@ -135,13 +139,45 @@
         @for (level of levels; track $index) { <i [style.transform]="'scaleY(' + level + ')'"></i> }
       </div>
 
-      <div class="quick">
+      <div class="quick-wrap">
+      <button type="button" class="quick-toggle" [class.open]="quickOpen" [attr.aria-expanded]="quickOpen" (click)="quickOpen = !quickOpen">
+        <ion-icon name="flash-outline" aria-hidden="true"></ion-icon><span>Atalhos e cenas</span><em>{{ sceneButtons.length + quickActions.length }}</em>
+        <ion-icon class="chev" [name]="quickOpen ? 'chevron-up' : 'chevron-down'" aria-hidden="true"></ion-icon>
+      </button>
+      @if (quickOpen) { <div class="quick-backdrop" (click)="quickOpen = false" aria-hidden="true"></div> }
+      <div class="quick" [class.open]="quickOpen" (click)="closeQuickOnPick($event)">
         @for (scene of sceneButtons; track scene.id) {
           <span class="scene-wrap"><button type="button" class="scene-btn" [title]="'Cena: ' + scene.name" (click)="runSceneButton(scene)"><ion-icon [name]="scene.icon" aria-hidden="true"></ion-icon>{{ scene.name }}</button><button type="button" class="hide-scene" [title]="'Tirar “' + scene.name + '” desta tela'" [attr.aria-label]="'Tirar ' + scene.name + ' desta tela'" (click)="hideSceneButton(scene)"><ion-icon name="eye-off-outline" aria-hidden="true"></ion-icon></button></span>
         }
         @for (action of quickActions; track action.label) {
           <button type="button" (click)="send(action.say)"><ion-icon [name]="action.icon" aria-hidden="true"></ion-icon>{{ action.label }}</button>
         }
+      </div>
+      </div>
+
+      <!-- Celular: mesma barra do LUCKY das outras telas, fixa embaixo -->
+      <div class="mini home-mini" [attr.data-mood]="mood">
+        <button type="button" class="mini-face" title="Ver a conversa" aria-label="Ver a conversa" (click)="scrollToChat()">
+          <div class="avatar mini-avatar" aria-hidden="true" [style.--talk]="talk">
+            <span class="halo h1"></span>
+            <div class="head">
+              <span class="ear left"></span><span class="ear right"></span><span class="antenna"></span>
+              <div class="visor">
+                <span class="eye left"></span><span class="eye right"></span>
+                <span class="mouth"><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="scan"></span>
+              </div>
+            </div>
+          </div>
+        </button>
+        <button type="button" class="mini-talk" title="Ver a conversa" (click)="scrollToChat()">
+          <small><i></i>{{ !isVoiceOwner ? 'Voz em outra aba · toque para usar aqui' : soundBlocked ? '🔇 Toque para ouvir o LUCKY' : stateLabel }}</small>
+          <span>{{ interim ? '“' + interim + '…”' : bubble }}</span>
+        </button>
+        <button type="button" class="mic-face" [class.on]="micActive" [class.speaking]="mood === 'speaking'" [disabled]="!speechSupported" [attr.aria-label]="micActive ? 'Parar de ouvir' : 'Falar com o LUCKY'" (click)="toggleListening()">
+          <span class="mf-ring" aria-hidden="true"></span>
+          <ion-icon [name]="micActive ? 'stop' : 'mic'" aria-hidden="true"></ion-icon>
+        </button>
       </div>
 
       <div class="mic-dock">
@@ -150,7 +186,7 @@
             <ion-icon name="ear-outline" aria-hidden="true"></ion-icon><span><strong>Sempre ouvindo</strong><small>Diga “Lucky, …”</small></span>
           </button>
         </div>
-        <button type="button" class="mic" [class.active]="listening && !wakeMode" [disabled]="!speechSupported" [attr.aria-label]="listening ? 'Parar de ouvir' : 'Falar com o LUCKY'" (click)="toggleListening()">
+        <button type="button" class="mic" [class.active]="micActive" [disabled]="!speechSupported" [attr.aria-label]="listening ? 'Parar de ouvir' : 'Falar com o LUCKY'" (click)="toggleListening()">
           <span class="mic-ring"></span><span class="mic-ring r2"></span>
           <ion-icon [name]="listening && !wakeMode ? 'stop' : 'mic'" aria-hidden="true"></ion-icon>
         </button>

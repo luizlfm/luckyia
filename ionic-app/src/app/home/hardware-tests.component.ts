@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { arduinoBase } from './bridge-config';
 import {
   DeviceEvent,
   TESTS,
@@ -42,7 +42,7 @@ export class HardwareTestsComponent {
   masterReport: { label: string; ok: boolean | null; detail: string }[] = [];
 
   async scanCommand(name: 'scan' | 'stopscan' | 'next' | 'prev' | 'busy' | 'reset'): Promise<void> {
-    const base = `http://${savedAddress()}:${BRIDGE_PORT}`;
+    const base = `${arduinoBase()}`;
     try {
       const sent = await firstValueFrom(
         this.http.get<{ after: number }>(`${base}/command?name=${name}`, { timeout: 3000 }),
@@ -197,7 +197,7 @@ export class HardwareTestsComponent {
       await this.execute('lcd');
       add('Texto enviado ao LCD', this.states.lcd === 'ok', this.messages.lcd);
 
-      const base = `http://${savedAddress()}:${BRIDGE_PORT}`;
+      const base = `${arduinoBase()}`;
       try {
         const sent = await firstValueFrom(
           this.http.get<{ after: number }>(`${base}/command?name=busy`, { timeout: 3000 }),
@@ -236,7 +236,7 @@ export class HardwareTestsComponent {
   private async execute(name: TestName): Promise<void> {
     this.states[name] = 'running';
     this.messages[name] = 'Executando...';
-    const base = `http://${savedAddress()}:${BRIDGE_PORT}`;
+    const base = `${arduinoBase()}`;
 
     try {
       const sent = await firstValueFrom(
@@ -293,7 +293,7 @@ export class HardwareTestsComponent {
     const next = Math.min(9, Math.max(0, Math.round(level)));
     this.contrast = next;
     this.contrastMessage = 'Enviando...';
-    const base = `http://${savedAddress()}:${BRIDGE_PORT}`;
+    const base = `${arduinoBase()}`;
     try {
       const sent = await firstValueFrom(
         this.http.get<{ after: number }>(`${base}/command?name=contrast&level=${next}`, {

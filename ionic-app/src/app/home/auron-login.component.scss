@@ -73,3 +73,7 @@ footer { margin-top: auto; padding-top: 10px; color: #5f7186; font-size: 0.72rem
   .note, footer { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+.field > span:first-child small { color: var(--muted); font-weight: 500; }
+.server-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; align-self: center; padding: 4px 8px; border: 0; background: transparent; color: #67e8f9; font: 600 0.8rem 'DM Sans', sans-serif; cursor: pointer; }
+.server-link:hover { text-decoration: underline; }

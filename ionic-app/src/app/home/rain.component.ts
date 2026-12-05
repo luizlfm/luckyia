@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { arduinoBase } from './bridge-config';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
 
 interface RainEvent {
@@ -33,7 +33,7 @@ export class RainComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.polling = timer(0, 1000).pipe(
       exhaustMap(() => this.http.get<EventBatch>(
-        `http://${savedAddress()}:${BRIDGE_PORT}/events?after=${this.last ?? 0}`,
+        `${arduinoBase()}/events?after=${this.last ?? 0}`,
         { timeout: 2500 },
       ).pipe(catchError(() => of(null)))),
     ).subscribe((batch) => {

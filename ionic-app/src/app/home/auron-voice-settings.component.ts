@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { withToken } from './auth.service';
+import { CLOUD } from './bridge-config';
+import { isVoiceCached, speakUrl } from './lucky-voice';
 
 type NumericKey = 'pitch' | 'speed' | 'volume' | 'robot' | 'metal' | 'crush' | 'echo' | 'radio' | 'bass' | 'treble';
 
@@ -66,6 +68,9 @@ export class AuronVoiceSettingsComponent implements OnInit, OnDestroy {
   saving = false;
   error = '';
   private audio?: HTMLAudioElement;
+  /** Baixando a voz pela 1ª vez neste aparelho (0–100). */
+  downloading: number | null = null;
+  private words: Record<string, string> = {};
   private previewTimer?: ReturnType<typeof setTimeout>;
 
   readonly groups: Array<{ title: string; icon: string; sliders: Slider[] }> = [
@@ -117,6 +122,10 @@ export class AuronVoiceSettingsComponent implements OnInit, OnDestroy {
       this.catalog = await firstValueFrom(this.http.get<Catalog>(`${this.bridgeUrl}/tts/voices`));
       this.draft = { ...this.catalog.settings };
       if (!this.catalog.available) this.error = 'A voz do LUCKY não está instalada na ponte (pasta bridge/tts).';
+      if (CLOUD) {
+        firstValueFrom(this.http.get<{ custom: Record<string, string>; defaults: Record<string, string> }>(`${this.bridgeUrl}/tts/pronunciations`))
+          .then((data) => { this.words = { ...data.defaults, ...data.custom }; }).catch(() => undefined);
+      }
     } catch {
       this.error = 'A ponte de vídeo não respondeu. A voz do LUCKY é gerada nela.';
     }
@@ -197,11 +206,30 @@ export class AuronVoiceSettingsComponent implements OnInit, OnDestroy {
     this.previewing = true;
     this.error = '';
     this.changeDetector.detectChanges();
-    const params = new URLSearchParams({ text: this.previewText.slice(0, 300), fx: JSON.stringify(this.draft) });
-    const audio = new Audio(withToken(`${this.bridgeUrl}/tts?${params}`));
+    let src: string;
+    if (CLOUD) {
+      try {
+        if (!(await isVoiceCached(this.draft.voice))) this.downloading = 0;
+        src = await speakUrl(this.previewText.slice(0, 300), this.draft, this.words, (loaded, total) => {
+          this.downloading = total ? Math.round((loaded / total) * 100) : null;
+          this.changeDetector.detectChanges();
+        });
+      } catch {
+        this.previewing = false;
+        this.error = 'Não consegui gerar a voz neste aparelho. Confira a internet e tente de novo.';
+        this.changeDetector.detectChanges();
+        return;
+      } finally {
+        this.downloading = null;
+      }
+    } else {
+      const params = new URLSearchParams({ text: this.previewText.slice(0, 300), fx: JSON.stringify(this.draft) });
+      src = withToken(`${this.bridgeUrl}/tts?${params}`);
+    }
+    const audio = new Audio(src);
     this.audio = audio;
     audio.onended = audio.onpause = () => { this.previewing = false; this.changeDetector.detectChanges(); };
-    audio.onerror = () => { this.previewing = false; this.error = 'Não consegui gerar a prévia na ponte.'; this.changeDetector.detectChanges(); };
+    audio.onerror = () => { this.previewing = false; this.error = CLOUD ? 'Não consegui tocar a prévia.' : 'Não consegui gerar a prévia na ponte.'; this.changeDetector.detectChanges(); };
     try {
       await audio.play();
     } catch {

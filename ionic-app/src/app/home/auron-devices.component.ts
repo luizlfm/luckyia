@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, inject, HostListener } from '@angular/core';
 import { Subscription, catchError, exhaustMap, firstValueFrom, of, timer } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { ARDUINO_ENABLED, CLOUD, luckyBase, arduinoBase } from './bridge-config';
 import { ClimateEvent, validClimateReading } from './climate-reading';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
 import { DashboardTarget } from './dashboard.component';
@@ -220,11 +220,11 @@ export class AuronDevicesComponent implements OnInit, OnDestroy {
   private subscriptions: Subscription[] = [];
 
   private get bridge(): string {
-    return `http://${savedAddress()}:8766`;
+    return `${luckyBase()}`;
   }
 
   private get arduinoBridge(): string {
-    return `http://${savedAddress()}:${BRIDGE_PORT}`;
+    return `${arduinoBase()}`;
   }
 
   get rooms(): string[] {
@@ -842,7 +842,7 @@ export class AuronDevicesComponent implements OnInit, OnDestroy {
     this.ui.registerForm(this.deviceVoiceForm);
     this.subscriptions.push(this.ui.edit$.subscribe(() => this.applyEditRequest()));
     void this.load().then(() => this.applyEditRequest());
-    this.subscriptions.push(timer(0, 15000).subscribe(() => void this.refreshStatus()));
+    this.subscriptions.push(timer(0, CLOUD ? 60000 : 15000).subscribe(() => void this.refreshStatus()));
     this.subscriptions.push(timer(10 * 60000 + 30000, 10 * 60000).subscribe(() => void this.load()));
     this.subscriptions.push(timer(30000, 30000).subscribe(() => void this.refreshTuya()));
     this.subscriptions.push(timer(20000, 60000).subscribe(() => void this.watchAutoSync()));
@@ -880,6 +880,7 @@ export class AuronDevicesComponent implements OnInit, OnDestroy {
   }
 
   private watchArduino(): void {
+    if (!ARDUINO_ENABLED) return; // nuvem: sem Arduino
     this.subscriptions.push(timer(0, 1500).pipe(
       exhaustMap(() => this.http.get<{ cm?: number | null; status?: string }>(`${this.arduinoBridge}/reading`, { timeout: 2000 }).pipe(catchError(() => of(null)))),
     ).subscribe((reading) => {

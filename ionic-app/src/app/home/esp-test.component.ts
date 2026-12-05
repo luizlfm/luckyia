@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { arduinoBase } from './bridge-config';
 
 interface EspEvent {
   seq: number;
@@ -47,7 +47,7 @@ export class EspTestComponent implements OnInit, OnDestroy {
   private polling?: Subscription;
 
   private get base(): string {
-    return `http://${savedAddress()}:${BRIDGE_PORT}`;
+    return `${arduinoBase()}`;
   }
 
   y(index: number): number {

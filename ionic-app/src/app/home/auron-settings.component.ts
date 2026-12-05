@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { AuronUiService } from './auron-ui.service';
-import { savedAddress } from './bridge-config';
+import { luckyBase } from './bridge-config';
 import { AuthService, LuckyUser, Role, withToken } from './auth.service';
 
 interface Client { ip: string; thisPc: boolean; kind: string; system: string; browser: string; model: string; lastAt: number; active: boolean }
@@ -142,7 +142,7 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   private get bridge(): string {
-    return `http://${savedAddress()}:8766`;
+    return `${luckyBase()}`;
   }
 
   ngOnInit(): void {

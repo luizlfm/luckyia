@@ -10,7 +10,7 @@ import { AuronScenesService } from './auron-scenes.service';
 import { AuronUiService } from './auron-ui.service';
 import { ICON_HINT, VoiceForm, capitalize, fieldValue, iconFor, spokenIndex, stripFill } from './auron-voice-form';
 import { isCloseCommand, normalize } from './auron-brain';
-import { savedAddress } from './bridge-config';
+import { luckyBase } from './bridge-config';
 
 /** Tela Automação: cenas e comandos de voz do LUCKY (salva sozinho na ponte). */
 @Component({
@@ -82,7 +82,7 @@ export class AuronAutomationComponent implements OnInit, OnDestroy {
   }
 
   private async loadOptions(): Promise<void> {
-    const base = `http://${savedAddress()}:8766`;
+    const base = `${luckyBase()}`;
     try {
       const [status, layout] = await Promise.all([
         firstValueFrom(this.http.get<{ sites: Array<{ slot: number; name: string }>; channels: Array<{ channel: number; site: number; local: number }> }>(`${base}/status`)),
@@ -345,7 +345,7 @@ export class AuronAutomationComponent implements OnInit, OnDestroy {
     this.syncNote = '';
     this.changeDetector.detectChanges();
     try {
-      const data = await firstValueFrom(this.http.post<{ result?: { scenesAdded: number; scenesRenamed: number; scenesRemoved: number; scenes: number } }>(`http://${savedAddress()}:8766/tuya/sync`, {}, { timeout: 120000 } as object));
+      const data = await firstValueFrom(this.http.post<{ result?: { scenesAdded: number; scenesRenamed: number; scenesRemoved: number; scenes: number } }>(`${luckyBase()}/tuya/sync`, {}, { timeout: 120000 } as object));
       await this.scenesService.reloadFromBridge();
       void this.loadOptions();
       const r = data.result;

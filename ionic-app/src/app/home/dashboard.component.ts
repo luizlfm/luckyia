@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { arduinoBase } from './bridge-config';
 import { ClimateEvent, validClimateReading } from './climate-reading';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
 
@@ -75,7 +75,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private reading?: Subscription;
 
   private get base(): string {
-    return `http://${savedAddress()}:${BRIDGE_PORT}`;
+    return `${arduinoBase()}`;
   }
 
   get percent(): number {

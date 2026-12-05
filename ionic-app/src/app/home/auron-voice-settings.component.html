@@ -91,7 +91,8 @@
       </div>
 
       <footer class="foot">
-        @if (error) { <span class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</span> }
+        @if (downloading !== null) { <span class="error" style="color:#67e8f9"><ion-icon name="cloud-download-outline" aria-hidden="true"></ion-icon>Baixando a voz… {{ downloading }}% (só na primeira vez)</span> }
+        @else if (error) { <span class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</span> }
         <button type="button" class="ghost" (click)="closed.emit()">Cancelar</button>
         <button type="button" class="primary" [disabled]="saving" (click)="save()"><ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>{{ saving ? 'Salvando…' : 'Usar esta voz' }}</button>
       </footer>

@@ -3,7 +3,7 @@ import { AfterViewChecked, ChangeDetectorRef, Component, ElementRef, HostListene
 import Hls from 'hls.js';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { AuronUiService, UiCommand } from './auron-ui.service';
-import { savedAddress } from './bridge-config';
+import { CLOUD, luckyBase } from './bridge-config';
 import { LivePlayer } from './live-player';
 import { CameraRecord, MAX_CHANNELS_PER_SITE, SiteInfo, defaultCamera } from './camera-data';
 import { withToken } from './auth.service';
@@ -214,7 +214,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   private noticeTimer?: ReturnType<typeof setTimeout>;
 
   private get bridgeUrl(): string {
-    return `http://${savedAddress()}:${this.bridgePort}`;
+    return `${luckyBase()}`;
   }
 
   /** Câmeras do local selecionado (ou de todos). */
@@ -337,8 +337,9 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     this.cameras = [];
     this.loadSharedPreferences();
     this.refreshBridgeStatus();
-    this.statusTimer = setInterval(() => this.refreshBridgeStatus(), 3000);
-    this.visionTimer = setInterval(() => this.refreshVision(), 250);
+    // Nuvem: status a cada 30 s e sem análise de movimento (não existe online).
+    this.statusTimer = setInterval(() => this.refreshBridgeStatus(), CLOUD ? 30000 : 3000);
+    if (!CLOUD) this.visionTimer = setInterval(() => this.refreshVision(), 250);
     // Redesenha as caixas ~12x/s seguindo o relógio do vídeo.
     this.renderTimer = setInterval(() => {
       if (!this.visionOn) return;
@@ -891,6 +892,16 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   }
 
   takeSnapshot(): void {
+    if (CLOUD) {
+      const shot = this.selectedCamera;
+      if (!shot) return;
+      const link = document.createElement('a');
+      link.href = withToken(`${luckyBase()}/cam/${shot.channel}/snapshot`);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.click();
+      return;
+    }
     const video = this.detailPlayer?.nativeElement;
     const camera = this.selectedCamera;
     if (!video || !camera || !video.videoWidth) {
@@ -936,8 +947,19 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   // ---------- Stream / ponte ----------
 
   /** Ao vivo de baixa latência quando o navegador suporta MSE; senão, HLS. */
+  /** Versão online: vídeo MJPEG que a nuvem busca no DVR (abre direto numa imagem). */
+  readonly cloud = CLOUD;
+
+  mjpegUrl(camera: CameraRecord, quality: StreamQuality): string {
+    return withToken(`${luckyBase()}/cam/${camera.channel}/${quality}`);
+  }
+
+  onDetailImage(image: HTMLImageElement): void {
+    this.detailResolution = image.naturalWidth ? `${image.naturalWidth} × ${image.naturalHeight}` : '';
+  }
+
   streamUrl(camera: CameraRecord, quality: StreamQuality): string {
-    if (LivePlayer.supported()) return withToken(`ws://${savedAddress()}:${this.bridgePort}/live/${camera.channel}/${quality}`);
+    if (LivePlayer.supported()) return withToken(`${luckyBase().replace(/^http/, 'ws')}/live/${camera.channel}/${quality}`);
     return withToken(`${this.bridgeUrl}/hls/${camera.channel}/${quality}/index.m3u8`);
   }
 
@@ -947,7 +969,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   openSiteForm(site?: SiteInfo): void {
     this.siteForm = site
       ? { slot: site.slot, name: site.name, host: site.host, rtspPort: site.rtspPort, username: site.username, password: '', channelCount: site.channelCount, streamType: site.defaultQuality === 'hd' ? 'main' : 'sub' }
-      : { name: this.sites.length ? `Casa ${this.sites.length + 1}` : 'Minha casa', host: '', rtspPort: 554, username: 'admin', password: '', channelCount: 4, streamType: 'sub' };
+      : { name: this.sites.length ? `Casa ${this.sites.length + 1}` : 'Minha casa', host: '', rtspPort: CLOUD ? 8080 : 554, username: 'admin', password: '', channelCount: 4, streamType: 'sub' };
     this.siteFormError = '';
     this.showPassword = false;
     this.settingsOpen = true;
@@ -1134,7 +1156,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   }
 
   private attachPlayer(video: HTMLVideoElement, url: string, channel: number): void {
-    if (url.startsWith('ws://')) {
+    if (url.startsWith('ws://') || url.startsWith('wss://')) {
       const live = new LivePlayer(video, url);
       live.onError = () => this.setStatus(channel, 'offline');
       video.addEventListener('playing', () => this.setStatus(channel, 'online'));

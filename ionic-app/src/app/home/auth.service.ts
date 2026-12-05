@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, catchError, throwError } from 'rxjs';
-import { savedAddress } from './bridge-config';
+import { luckyBase } from './bridge-config';
 
 export type Role = 'admin' | 'morador';
 export interface LuckyUser { id: string; login: string; name: string; role: Role; createdAt?: string }
@@ -21,17 +21,19 @@ export function withToken(url: string): string {
   return `${url}${url.includes('?') ? '&' : '?'}t=${encodeURIComponent(token)}`;
 }
 
-const isLuckyBridge = (url: string) => url.includes(`:${CAMERA_BRIDGE_PORT}/`);
+const isLuckyBridge = (url: string) => url.startsWith(luckyBase());
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   readonly user$ = new BehaviorSubject<LuckyUser | null>(null);
   /** true enquanto confere a sessão guardada (evita piscar a tela de login). */
   checking = true;
+  /** Nuvem sem nenhuma conta ainda: a tela de entrada cria o administrador (com o código de instalação). */
+  needsSetup = false;
 
   get user(): LuckyUser | null { return this.user$.value; }
   get isAdmin(): boolean { return this.user?.role === 'admin'; }
-  get base(): string { return `http://${savedAddress()}:${CAMERA_BRIDGE_PORT}`; }
+  get base(): string { return luckyBase(); }
 
   private async call<T>(path: string, body?: unknown): Promise<T> {
     const token = sessionToken();
@@ -41,7 +43,7 @@ export class AuthService {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await response.json().catch(() => ({ ok: false, error: 'Resposta inválida da ponte.' }));
-    if (!response.ok || data.ok === false) throw Object.assign(new Error(data.error || 'Não foi possível concluir.'), { status: response.status });
+    if (!response.ok || data.ok === false) throw Object.assign(new Error(data.error || 'Não foi possível concluir.'), { status: response.status, setup: data.setup === true });
     return data as T;
   }
 
@@ -49,11 +51,12 @@ export class AuthService {
   async restore(): Promise<void> {
     this.checking = true;
     try {
-      if (sessionToken()) {
-        const data = await this.call<{ user: LuckyUser }>('/auth/me');
-        this.user$.next(data.user);
-      }
-    } catch {
+      // Sempre pergunta: sem sessão, a resposta diz se ainda falta criar o administrador.
+      const data = await this.call<{ user: LuckyUser }>('/auth/me');
+      this.needsSetup = false;
+      this.user$.next(data.user);
+    } catch (error) {
+      this.needsSetup = (error as { setup?: boolean }).setup === true;
       this.clear();
     } finally {
       this.checking = false;
@@ -63,6 +66,15 @@ export class AuthService {
   async login(login: string, password: string): Promise<LuckyUser> {
     const data = await this.call<{ token: string; user: LuckyUser }>('/auth/login', { login, password });
     try { sessionStorage.setItem(TOKEN_KEY, data.token); } catch { /* sem armazenamento */ }
+    this.user$.next(data.user);
+    return data.user;
+  }
+
+  /** Primeiro acesso: cria o administrador e já entra. */
+  async setup(code: string, login: string, name: string, password: string): Promise<LuckyUser> {
+    const data = await this.call<{ token: string; user: LuckyUser }>('/auth/setup', { code, login, name, password });
+    try { sessionStorage.setItem(TOKEN_KEY, data.token); } catch { /* sem armazenamento */ }
+    this.needsSetup = false;
     this.user$.next(data.user);
     return data.user;
   }

@@ -460,3 +460,114 @@
 
 /* Sem Arduino: só 3 sensores, ocupando a linha toda */
 @media (min-width: 761px) { .senses.few { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+
+/* ---------- Atalhos em menu suspenso + barra do microfone só com ícones (celular) ---------- */
+.quick-wrap { position: relative; }
+.quick-toggle, .quick-backdrop { display: none; }
+@media (max-width: 760px) {
+  .quick-toggle {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 14px;
+    border: 1px solid rgba(34, 211, 238, 0.35); border-radius: 14px; background: rgba(6, 20, 34, 0.9);
+    color: #e6f1fb; font: 600 0.95rem 'DM Sans', sans-serif; cursor: pointer;
+  }
+  .quick-toggle > ion-icon:first-child { color: #22d3ee; font-size: 18px; }
+  .quick-toggle span { flex: 1; text-align: left; }
+  .quick-toggle em { min-width: 24px; padding: 2px 8px; border-radius: 999px; background: rgba(34, 211, 238, 0.15); color: #67e8f9; font-style: normal; font-size: 0.78rem; text-align: center; }
+  .quick-toggle .chev { color: #8fa6bd; }
+  .quick-toggle.open { border-color: #22d3ee; box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12); }
+  .quick-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(2, 10, 21, 0.45); }
+  .quick-wrap .quick { display: none !important; }
+  .quick-wrap .quick.open {
+    display: grid !important; position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 41;
+    max-height: min(56vh, 420px); overflow-y: auto; padding: 10px; margin: 0;
+    border: 1px solid rgba(34, 211, 238, 0.35); border-radius: 16px; background: #071523;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+  .quick-wrap { margin-bottom: 4px; }
+
+  /* barra do microfone: só ícones, nada cortado */
+  .mic-dock { display: flex !important; align-items: center; justify-content: center; gap: 14px; padding: 8px 10px !important; overflow: visible; }
+  .mic-dock .dock-side { display: flex; gap: 10px; flex: 0 0 auto !important; width: auto !important; min-width: 0; }
+  .mic-dock .dock-toggle, .mic-dock .voice-select { width: 46px !important; min-width: 46px !important; height: 46px !important; padding: 0 !important; justify-content: center; border-radius: 50% !important; }
+  .mic-dock .dock-toggle span, .mic-dock .voice-select span, .mic-dock .voice-select .gear { display: none !important; }
+  .mic-dock .dock-toggle ion-icon, .mic-dock .voice-select ion-icon { margin: 0 !important; font-size: 20px; }
+  .voice-note:not(.warn):not(.owner) { display: none; }
+}
+
+/* ---------- LUCKY flutuante (só celular) ---------- */
+.lucky-fab { display: none; }
+@media (max-width: 760px) {
+  .lucky-fab {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 60; pointer-events: none;
+  }
+  .fab-bubble {
+    max-width: min(70vw, 280px); padding: 10px 14px; border: 1px solid rgba(34, 211, 238, 0.45); border-radius: 16px 16px 4px 16px;
+    background: rgba(6, 18, 31, 0.96); color: #e6f1fb; font: 500 0.92rem/1.35 'DM Sans', sans-serif;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); pointer-events: auto;
+  }
+  .fab-btn {
+    position: relative; display: grid; place-items: center; width: 74px; height: 74px; padding: 0; pointer-events: auto;
+    border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, #67e8f9, #0891b2 55%, #1e3a8a);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 26px rgba(34, 211, 238, 0.55);
+    color: #fff; -webkit-tap-highlight-color: transparent;
+  }
+  .fab-btn:active { transform: scale(0.94); }
+  .fab-btn:disabled { opacity: 0.5; }
+  .fab-btn ion-icon { position: absolute; bottom: 12px; font-size: 20px; }
+  .fab-face { position: absolute; top: 20px; display: flex; gap: 12px; }
+  .fab-face i { width: 11px; height: 11px; border-radius: 50%; background: #e0fbff; box-shadow: 0 0 8px #fff; animation: fab-blink 4s infinite; }
+  .fab-ring { position: absolute; inset: -6px; border: 2px solid rgba(34, 211, 238, 0.55); border-radius: 50%; opacity: 0; pointer-events: none; }
+  .listening .fab-btn { background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #7f1d1d); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 30px rgba(239, 68, 68, 0.6); }
+  .listening .fab-ring, .speaking .fab-ring { animation: fab-pulse 1.4s ease-out infinite; }
+  .listening .fab-ring { border-color: rgba(248, 113, 113, 0.7); }
+  .fab-ring.r2 { animation-delay: 0.7s !important; }
+  .speaking .fab-face i { animation: fab-talk 0.35s ease-in-out infinite alternate; }
+  /* a conversa (e a caixa de digitar) não ficam escondidas atrás do botão */
+  .chat { padding-bottom: 84px; }
+}
+@keyframes fab-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes fab-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes fab-talk { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+@media (prefers-reduced-motion: reduce) { .fab-ring, .fab-face i { animation: none !important; } }
+
+/* ---------- Botão de falar da barra compacta: mesmo rostinho do botão flutuante ---------- */
+.mic-face {
+  position: relative; display: grid; flex-shrink: 0; place-items: center; width: 50px; height: 50px; padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; cursor: pointer; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #67e8f9, #0891b2 55%, #1e3a8a);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 18px rgba(34, 211, 238, 0.5); -webkit-tap-highlight-color: transparent;
+}
+.mic-face:active { transform: scale(0.94); }
+.mic-face:disabled { opacity: 0.45; cursor: default; }
+.mic-face .mf-eyes { position: absolute; top: 13px; display: flex; gap: 9px; }
+.mic-face .mf-eyes i { width: 8px; height: 8px; border-radius: 50%; background: #e0fbff; box-shadow: 0 0 6px #fff; animation: fab-blink 4s infinite; }
+.mic-face ion-icon { position: absolute; bottom: 8px; font-size: 15px; }
+.mic-face .mf-ring { position: absolute; inset: -5px; border: 2px solid rgba(34, 211, 238, 0.55); border-radius: 50%; opacity: 0; pointer-events: none; }
+.mic-face.on { background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #7f1d1d); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 20px rgba(239, 68, 68, 0.6); }
+.mic-face.on .mf-ring, .mic-face.speaking .mf-ring { animation: fab-pulse 1.4s ease-out infinite; }
+.mic-face.on .mf-ring { border-color: rgba(248, 113, 113, 0.7); }
+.mic-face.speaking .mf-eyes i { animation: fab-talk 0.35s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .mic-face .mf-ring, .mic-face .mf-eyes i { animation: none !important; } }
+
+/* ---------- Início no celular: barra do LUCKY igual à das outras telas ---------- */
+.home-mini { display: none; }
+@media (max-width: 760px) {
+  .home-mini { display: flex; position: fixed; z-index: 60; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Só no celular: rostinho de falar à esquerda, robô à direita; sem o microfone grande no Início ---------- */
+.mic-face { display: none; }
+@media (max-width: 760px) {
+  .mini .mic-face { display: grid; order: -1; }
+  .mini .mini-btn.mic-desk { display: none; }
+  .mini .mini-face { order: 3; }
+  .mic-dock .mic { display: none !important; }
+}
+
+/* ---------- Botão de falar: só o microfone, bem visível ---------- */
+.mic-face ion-icon { position: static; font-size: 26px; }
+
+/* ---------- Celular: barra do LUCKY com 90px de altura ---------- */
+@media (max-width: 760px) { .mini { height: 90px; } }

@@ -33,7 +33,7 @@
           @for (site of sites; track site.slot) {
             <div class="site-row">
               <ion-icon name="home-outline" aria-hidden="true"></ion-icon>
-              <span class="site-main"><strong>{{ site.name }}</strong><small>DVR {{ site.host }}{{ site.rtspPort !== 554 ? ':' + site.rtspPort : '' }} · {{ site.channelCount }} canais · câmeras {{ site.firstChannel }}–{{ site.firstChannel + site.channelCount - 1 }}</small></span>
+              <span class="site-main"><strong>{{ site.name }}</strong><small>DVR {{ site.host }}{{ site.rtspPort !== 554 && site.rtspPort !== 80 ? ':' + site.rtspPort : '' }} · {{ site.channelCount }} canais · câmeras {{ site.firstChannel }}–{{ site.firstChannel + site.channelCount - 1 }}</small></span>
               <span class="site-status" [class.ok]="siteOnline(site) > 0"><i></i>{{ siteOnline(site) }} online</span>
               <button type="button" class="link-button" (click)="openSiteForm(site)"><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Editar</button>
               <button type="button" class="icon-button small danger" title="Remover local" [attr.aria-label]="'Remover ' + site.name" [disabled]="connecting" (click)="removeSite(site)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon></button>
@@ -50,14 +50,18 @@
           <h3>{{ editingSite ? 'Editar ' + editingSite.name : 'Novo local' }}</h3>
           <div class="camera-config">
             <label>Nome do local<input name="siteName" type="text" [(ngModel)]="form.name" maxlength="40" placeholder="Ex.: Casa da praia" required /></label>
-            <label>Endereço do DVR<input name="siteHost" type="text" [(ngModel)]="form.host" autocomplete="off" placeholder="IP, DDNS ou IP Tailscale" required /></label>
-            <label>Porta RTSP<input name="sitePort" type="number" min="1" max="65535" [(ngModel)]="form.rtspPort" /></label>
+            <label>Endereço do DVR<input name="siteHost" type="text" [(ngModel)]="form.host" autocomplete="off" [placeholder]="cloud ? 'DDNS do DVR (ex.: casa.ddns-intelbras.com.br)' : 'IP, DDNS ou IP Tailscale'" required /></label>
+            <label>{{ cloud ? 'Porta HTTP (aberta no roteador)' : 'Porta RTSP' }}<input name="sitePort" type="number" min="1" max="65535" [(ngModel)]="form.rtspPort" /></label>
             <label>Usuário<input name="siteUser" type="text" [(ngModel)]="form.username" autocomplete="username" required /></label>
             <label>Senha<span class="password-input"><input name="sitePassword" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="form.password" autocomplete="current-password" [placeholder]="editingSite ? 'Deixe vazio para manter' : ''" [required]="!editingSite" /><button type="button" class="password-toggle" [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword"><ion-icon [name]="showPassword ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon></button></span></label>
             <label>Canais<select name="siteChannels" [(ngModel)]="form.channelCount">@for (count of channelOptions; track count) { <option [ngValue]="count">{{ count }} canais</option> }</select></label>
           </div>
           @if (siteFormError) { <p class="connection-message error" role="alert">{{ siteFormError }}</p> }
-          <p class="config-note">A senha fica salva só neste PC, cifrada pelo Windows. Para um DVR em outra casa, use o IP da VPN (Tailscale) ou o endereço DDNS com a porta liberada no roteador de lá.</p>
+          @if (cloud) {
+            <p class="config-note">A senha fica guardada cifrada no servidor do LUCKY. Use o endereço DDNS do DVR e a porta HTTP liberada no roteador (ex.: 8080 → DVR porta 80).</p>
+          } @else {
+            <p class="config-note">A senha fica salva só neste PC, cifrada pelo Windows. Para um DVR em outra casa, use o IP da VPN (Tailscale) ou o endereço DDNS com a porta liberada no roteador de lá.</p>
+          }
           <div class="site-list-actions">
             <button type="submit" class="confirm-ok" [disabled]="connecting || !bridgeOnline">{{ connecting ? 'Conectando…' : editingSite ? 'Salvar alterações' : 'Adicionar local' }}</button>
             <button type="button" class="confirm-cancel" (click)="sites.length ? (siteForm = null) : closeSettings()">{{ sites.length ? 'Voltar' : 'Cancelar' }}</button>
@@ -193,7 +197,11 @@
         draggable="true" (dragstart)="onDragStart(camera, $event)" (dragover)="onDragOver(camera, $event)" (dragleave)="dropTarget = null" (drop)="onDrop(camera, $event)" (dragend)="onDragEnd()">
         <div class="tile-media" role="button" tabindex="0" (dblclick)="openDetails(camera)" (keydown.enter)="openDetails(camera)" [attr.aria-label]="'Abrir detalhes de ' + camera.name">
           @if (configured) {
+            @if (cloud) {
+              <img class="mjpeg" [src]="mjpegUrl(camera, qualityOf(camera))" alt="" (load)="onFrameLoaded(camera)" (error)="onFrameError(camera)" />
+            } @else {
             <video #cameraPlayer data-role="tile" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, qualityOf(camera))" autoplay muted playsinline (loadstart)="onFrameStart(camera)" (loadeddata)="onFrameLoaded(camera)" (error)="onFrameError(camera)"></video>
+            }
             @if (camera.status === 'online' && !playing.has(camera.channel)) {
               <div class="tile-loading"><span class="spinner" aria-hidden="true"></span><span>Carregando…</span></div>
             }
@@ -438,7 +446,11 @@
 
         <div class="dialog-stage" #detailStage>
           @if (configured) {
+            @if (cloud) {
+              <img class="mjpeg" [src]="mjpegUrl(camera, detailQuality)" [alt]="camera.name" (load)="onDetailImage($any($event.target))" />
+            } @else {
             <video #detailPlayer data-role="detail" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, detailQuality)" autoplay muted playsinline (loadedmetadata)="onDetailMetadata($any($event.target))" (resize)="onDetailMetadata($any($event.target))"></video>
+            }
           } @else {
             <div class="tile-signal disconnected"><ion-icon name="videocam-off-outline" aria-hidden="true"></ion-icon><strong>Desconectado</strong><span>Conecte o DVR para ver a imagem ao vivo</span></div>
           }

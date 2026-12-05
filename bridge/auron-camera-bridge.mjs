@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { homedir, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -101,6 +101,8 @@ function isAllowedOrigin(origin) {
     const { hostname, protocol } = new URL(origin);
     if (!['http:', 'https:', 'capacitor:'].includes(protocol)) return false;
     if (hostname === 'localhost' || hostname.endsWith('.ts.net')) return true;
+    // app publicado no Firebase (só https)
+    if (protocol === 'https:' && /^luckyia-8898f\.(web\.app|firebaseapp\.com)$/.test(hostname)) return true;
     const parts = hostname.split('.').map(Number);
     if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) return false;
     const [a, b] = parts;
@@ -580,6 +582,19 @@ async function handle(request, response) {
     sendJson(response, 401, { ok: false, error: 'Entre no LUCKY para continuar.' });
     return;
   }
+  // Arduino de fora de casa: repassa para a ponte do Arduino (porta 8765) só depois do login
+  if (url.pathname === '/arduino' || url.pathname.startsWith('/arduino/')) {
+    const target = (url.pathname.slice('/arduino'.length) || '/') + url.search.replace(/([?&])t=[^&]*&?/, '$1').replace(/[?&]$/, '');
+    const upstream = httpRequest({ host: '127.0.0.1', port: 8765, path: target, method: request.method, headers: { 'content-type': request.headers['content-type'] || 'application/json' }, timeout: 8000 }, (reply) => {
+      response.writeHead(reply.statusCode || 502, { 'Content-Type': reply.headers['content-type'] || 'application/json', 'Cache-Control': 'no-store' });
+      reply.pipe(response);
+    });
+    upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
+    upstream.on('error', () => { if (!response.headersSent) sendJson(response, 502, { ok: false, error: 'Ponte do Arduino desligada.' }); else response.end(); });
+    request.pipe(upstream);
+    return;
+  }
+
   // Morador usa a casa, mas não muda configurações do sistema
   if (user && user.role !== 'admin' && request.method === 'POST' && ADMIN_ONLY.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'))) {
     sendJson(response, 403, { ok: false, error: 'Só o administrador pode mudar isso.' });

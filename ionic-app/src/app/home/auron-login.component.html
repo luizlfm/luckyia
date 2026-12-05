@@ -19,10 +19,30 @@
       <div class="form-head">
         <span class="lock"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
         <div>
-          <h1>Entrar</h1>
-          <p>Use sua conta do LUCKY para continuar.</p>
+          @if (auth.needsSetup) {
+            <h1>Primeiro acesso</h1>
+            <p>Crie a conta do administrador do LUCKY.</p>
+          } @else {
+            <h1>Entrar</h1>
+            <p>Use sua conta do LUCKY para continuar.</p>
+          }
         </div>
       </div>
+
+      @if (auth.needsSetup) {
+        <label class="field">
+          <span>Código de instalação</span>
+          <span class="input"><ion-icon name="key-outline" aria-hidden="true"></ion-icon>
+            <input name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" [(ngModel)]="code" placeholder="8 letras e números" [disabled]="busy" required />
+          </span>
+        </label>
+        <label class="field">
+          <span>Seu nome</span>
+          <span class="input"><ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>
+            <input name="name" type="text" autocomplete="name" [(ngModel)]="name" placeholder="Como o LUCKY vai te chamar" [disabled]="busy" />
+          </span>
+        </label>
+      }
 
       <label class="field">
         <span>E-mail ou usuário</span>
@@ -34,7 +54,7 @@
       <label class="field">
         <span>Senha</span>
         <span class="input"><ion-icon name="key-outline" aria-hidden="true"></ion-icon>
-          <input name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" [(ngModel)]="password" placeholder="Sua senha" [disabled]="busy" required />
+          <input name="password" [type]="showPassword ? 'text' : 'password'" [attr.autocomplete]="auth.needsSetup ? 'new-password' : 'current-password'" [(ngModel)]="password" [placeholder]="auth.needsSetup ? 'Crie uma senha (mín. 6)' : 'Sua senha'" [disabled]="busy" required />
           <button type="button" class="eye" [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword"><ion-icon [name]="showPassword ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon></button>
         </span>
       </label>
@@ -42,10 +62,10 @@
       @if (error) { <p class="error" role="alert"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</p> }
 
       <button type="submit" class="submit" [disabled]="busy">
-        @if (busy) { <span class="spinner" aria-hidden="true"></span>Entrando… } @else { Entrar<ion-icon name="arrow-forward" aria-hidden="true"></ion-icon> }
+        @if (busy) { <span class="spinner" aria-hidden="true"></span>{{ auth.needsSetup ? 'Criando…' : 'Entrando…' }} } @else { {{ auth.needsSetup ? 'Criar e entrar' : 'Entrar' }}<ion-icon name="arrow-forward" aria-hidden="true"></ion-icon> }
       </button>
 
-      <p class="note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>As contas ficam guardadas só no computador da casa. Esqueceu a senha? Peça ao administrador.</p>
+      <p class="note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Conexão protegida. Esqueceu a senha? Peça ao administrador.</p>
       <footer>© {{ year }} LUCKY · Inteligência sem limites</footer>
     </form>
   </section>

@@ -9,10 +9,12 @@ import { joinField, splitField } from './auron-scenes';
 import { SCREENS, Scene, SceneAction, ScenesFile, actionLabel, bestMatch, findScreen, joinButton, matchCustom, needsConfirmation, newId, parseSceneActions, splitButton } from './auron-scenes';
 import { AuronScenesService } from './auron-scenes.service';
 import { AuronUiService, UiCommand } from './auron-ui.service';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { ARDUINO_ENABLED, CLOUD, luckyBase, arduinoBase } from './bridge-config';
+import { isVoiceCached, loadVoice, speakClip } from './lucky-voice';
+import type { VoiceSettings } from './auron-voice-settings.component';
 import { ClimateEvent, validClimateReading } from './climate-reading';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
-import { withToken } from './auth.service';
+import { sessionToken, withToken } from './auth.service';
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'speaking' | 'alert';
 
@@ -370,11 +372,33 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private speakingText = '';
 
   // ---------- Voz ----------
-  readonly speechSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  /** Ouvir pelo servidor do LUCKY (grava e transcreve na nuvem) — usado quando o reconhecimento do navegador não funciona. */
+  cloudStt = CLOUD && typeof window !== 'undefined' && 'MediaRecorder' in window && (
+    !('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+    || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || (() => { try { return localStorage.getItem('lucky.stt') === 'cloud'; } catch { return false; } })());
+  readonly speechSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window || (CLOUD && 'MediaRecorder' in window));
   readonly secureContext = typeof window !== 'undefined' && window.isSecureContext;
   speakReplies = true;
   /** Voz do navegador em vez da voz do LUCKY (Piper + efeitos configurados na ponte). */
   useBrowserVoice = false;
+  /** Versão online: a voz configurada (Piper + efeitos) é gerada no próprio aparelho. */
+  private voiceSettings: VoiceSettings | null = null;
+  private voiceWords: Record<string, string> = {};
+  private voiceReady = false;
+  private cloudSource?: AudioBufferSourceNode;
+  /** Celular: atalhos ficam num menu suspenso (fechado até tocar). */
+  quickOpen = false;
+
+  /** Barra do LUCKY (celular): leva até a conversa. */
+  scrollToChat(): void {
+    this.hostElement.nativeElement.querySelector('.chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  closeQuickOnPick(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button') && !target.closest('.hide-scene')) this.quickOpen = false;
+  }
   voicePanelOpen = false;
   voiceLabel = 'Robô LUCKY';
   private voiceChime = true;
@@ -390,6 +414,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private audioContext?: AudioContext;
   private meterFrame = 0;
   private wakeArmed = false;
+  private recorder?: MediaRecorder;
+  private recordChunks: Blob[] = [];
+  /** iPhone/iPad: o Safari não deixa o microfone ser aberto duas vezes (onda + reconhecimento). */
+  private readonly isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  /** Pedido feito numa escuta curta (iPhone); ao terminar volta a esperar "Lucky". */
+  private resumeWakeAfter = false;
   private wakeTimer?: ReturnType<typeof setTimeout>;
   private browserVoice?: SpeechSynthesisVoice;
   private player?: HTMLAudioElement;
@@ -429,11 +459,11 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   ];
 
   private get arduinoUrl(): string {
-    return `http://${savedAddress()}:${BRIDGE_PORT}`;
+    return `${arduinoBase()}`;
   }
 
   private get cameraUrl(): string {
-    return `http://${savedAddress()}:8766`;
+    return `${luckyBase()}`;
   }
 
   get voiceBridgeUrl(): string {
@@ -482,6 +512,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     }
     this.pickBrowserVoice();
     if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = () => this.pickBrowserVoice();
+    // iPhone/Safari: a voz só funciona depois de "liberada" dentro de um toque do usuário.
+    const unlock = () => { this.unlockSpeech(); document.removeEventListener('touchend', unlock, true); document.removeEventListener('click', unlock, true); };
+    document.addEventListener('touchend', unlock, true);
+    document.addEventListener('click', unlock, true);
     this.watchArduino();
     this.watchCameras();
     this.loadTuyaDevices();
@@ -2040,15 +2074,27 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.voiceLabel = event.label;
     this.voiceChime = event.chime;
     this.useBrowserVoice = event.browser;
+    this.loadVoiceInfo();
     this.voicePanelOpen = false;
     this.savePrefs();
     this.say('Pronto! Esta é a minha nova voz.');
   }
 
   private loadVoiceInfo(): void {
-    this.http.get<{ settings: { preset?: string; chime: boolean }; presets: Array<{ id: string; label: string }> }>(`${this.cameraUrl}/tts/voices`).subscribe({
+    this.http.get<{ settings: VoiceSettings; presets: Array<{ id: string; label: string }> }>(`${this.cameraUrl}/tts/voices`).subscribe({
       next: (catalog) => {
         this.voiceChime = catalog.settings.chime;
+        this.voiceSettings = catalog.settings;
+        if (CLOUD) {
+          // Já deixa a voz carregando em segundo plano (baixa só na 1ª vez neste aparelho).
+          void isVoiceCached(catalog.settings.voice).then((cached) => {
+            if (cached || navigator.onLine) void loadVoice(catalog.settings.voice).then(() => { this.voiceReady = true; }).catch(() => undefined);
+          });
+          this.http.get<{ custom: Record<string, string>; defaults: Record<string, string> }>(`${this.cameraUrl}/tts/pronunciations`).subscribe({
+            next: (data) => { this.voiceWords = { ...data.defaults, ...data.custom }; },
+            error: () => undefined,
+          });
+        }
         this.voiceLabel = catalog.presets.find((preset) => preset.id === catalog.settings.preset)?.label ?? 'Personalizada';
         this.changeDetector.detectChanges();
       },
@@ -2081,6 +2127,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     const token = attempt ? this.speechSeq : ++this.speechSeq;
     if (this.useBrowserVoice) {
       this.sayWithBrowser(spoken);
+      return;
+    }
+    if (CLOUD) {
+      void this.sayCloud(text, spoken, token);
       return;
     }
     const audio = new Audio(withToken(`${this.cameraUrl}/tts?${new URLSearchParams({ text: spoken })}`));
@@ -2117,6 +2167,49 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
    * A voz do LUCKY (Piper) falhou — ponte ocupada ou fora do ar. Nunca troca para outra voz:
    * tenta de novo uma vez e, se falhar, fica em silêncio (o texto continua no chat).
    */
+  /** Online: gera a fala no aparelho e toca pelo Web Audio (funciona no iPhone depois do 1º toque). */
+  private async sayCloud(text: string, spoken: string, token: number): Promise<void> {
+    const settings = this.voiceSettings;
+    // Voz ainda baixando (1ª vez) ou sem configuração: fala com a voz do aparelho para não ficar mudo.
+    if (!settings || !this.voiceReady) {
+      if (settings) void loadVoice(settings.voice).then(() => { this.voiceReady = true; }).catch(() => undefined);
+      this.sayWithBrowser(spoken);
+      return;
+    }
+    try {
+      const clip = await speakClip(spoken, settings, this.voiceWords);
+      if (token !== this.speechSeq) return;
+      if (this.voiceChime) await this.chime();
+      if (token !== this.speechSeq) return;
+      const context = this.ensurePlayerContext();
+      if (!context) throw new Error('sem áudio');
+      if (context.state !== 'running') await context.resume().catch(() => undefined);
+      if (context.state !== 'running') {
+        this.zone.run(() => { this.soundBlocked = true; this.pendingSpeech = text; this.mood = 'idle'; this.changeDetector.detectChanges(); });
+        return;
+      }
+      const buffer = context.createBuffer(1, clip.samples.length, clip.rate);
+      buffer.getChannelData(0).set(clip.samples);
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      analyser.connect(context.destination);
+      this.cloudSource = source;
+      source.onended = () => this.zone.run(() => {
+        if (this.cloudSource !== source) return;
+        this.cloudSource = undefined;
+        this.doneSpeaking();
+      });
+      this.zone.run(() => { this.mood = 'speaking'; this.changeDetector.detectChanges(); });
+      this.followAnalyser(analyser);
+      source.start();
+    } catch {
+      if (token === this.speechSeq) this.zone.run(() => this.sayWithBrowser(spoken));
+    }
+  }
+
   private voiceFailed(text: string, attempt: number, token: number): void {
     if (attempt === 0) {
       setTimeout(() => this.zone.run(() => { if (token === this.speechSeq && !this.player) this.say(text, 1); }), 600);
@@ -2181,6 +2274,32 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.changeDetector.detectChanges();
   }
 
+  private speechUnlocked = false;
+
+  /** Fala "nada" (volume 0) durante um toque: o Safari passa a aceitar as falas seguintes. */
+  unlockSpeech(): void {
+    if (this.speechUnlocked) return;
+    this.speechUnlocked = true;
+    // Web Audio (voz do LUCKY online): libera tocando um silêncio dentro do toque.
+    const context = this.ensurePlayerContext();
+    if (context) {
+      try {
+        const silence = context.createBufferSource();
+        silence.buffer = context.createBuffer(1, 1, 22050);
+        silence.connect(context.destination);
+        silence.start();
+      } catch { /* */ }
+    }
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const silent = new SpeechSynthesisUtterance(' ');
+      silent.volume = 0;
+      silent.lang = 'pt-BR';
+      window.speechSynthesis.speak(silent);
+      this.pickBrowserVoice();
+    } catch { /* sem voz */ }
+  }
+
   private sayWithBrowser(text: string): void {
     if (!('speechSynthesis' in window)) return this.doneSpeaking();
     // Garante que a voz do LUCKY (Piper) não continue tocando junto.
@@ -2189,7 +2308,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.player.pause();
       this.player = undefined;
     }
-    window.speechSynthesis.cancel();
+    // Safari descarta a fala quando speak() vem logo depois de cancel(): só cancela se houver algo tocando e espera um instante.
+    const busy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+    if (busy) window.speechSynthesis.cancel();
+    if (!this.browserVoice) this.pickBrowserVoice();
     const utterance = new SpeechSynthesisUtterance(text.replace(/\b(LUCKY|KYRO|AURON)\b/gi, 'Káiro').replace(/\bLucky\b/gi, 'Lúqui'));
     utterance.lang = 'pt-BR';
     if (this.browserVoice) utterance.voice = this.browserVoice;
@@ -2197,7 +2319,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     utterance.pitch = 0.8;
     utterance.onstart = () => this.zone.run(() => { this.mood = 'speaking'; this.changeDetector.detectChanges(); });
     utterance.onend = utterance.onerror = () => this.zone.run(() => this.doneSpeaking());
-    window.speechSynthesis.speak(utterance);
+    if (busy) setTimeout(() => window.speechSynthesis.speak(utterance), 80);
+    else window.speechSynthesis.speak(utterance);
+    // Safari às vezes fica "pausado" depois de trocar de aba: retoma.
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
   }
 
   private doneSpeaking(): void {
@@ -2274,6 +2399,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   }
 
   private stopSpeaking(): void {
+    if (this.cloudSource) {
+      const source = this.cloudSource;
+      this.cloudSource = undefined;
+      source.onended = null;
+      try { source.stop(); } catch { /* já parou */ }
+    }
     if (this.player) {
       this.player.onended = this.player.onerror = null;
       this.player.pause();
@@ -2326,6 +2457,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       analyser.fftSize = 256;
       source.connect(analyser);
       analyser.connect(context.destination);
+      this.followAnalyser(analyser);
+    } catch { /* sem Web Audio: a boca usa a animação padrão */ }
+  }
+
+  private followAnalyser(analyser: AnalyserNode): void {
+    try {
       const data = new Uint8Array(analyser.fftSize);
       const loop = () => {
         analyser.getByteTimeDomainData(data);
@@ -2355,13 +2492,29 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   // =====================================================================
 
   toggleListening(): void {
+    this.unlockSpeech();
+    if (this.recorder) {
+      this.finishRecording();
+      return;
+    }
+    if (this.cloudStt) {
+      void this.recordOnce();
+      return;
+    }
     if (this.listening && !this.wakeMode) {
       this.stopListening();
       return;
     }
     if (this.listening && this.wakeMode) {
-      // Já está escutando em segundo plano: o botão só "acorda" o LUCKY.
-      this.armWake();
+      // Escutando em segundo plano: 1º toque abre o pedido, 2º toque cancela.
+      if (this.wakeArmed) {
+        if (this.resumeWakeAfter) this.stopListening();
+        else this.disarmWake();
+      } else if (this.isIOS) {
+        this.listenOnce();
+      } else {
+        this.armWake();
+      }
       return;
     }
     void this.startListening(false);
@@ -2388,11 +2541,35 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.changeDetector.detectChanges();
   }
 
+  /** Microfone "aberto" para um pedido (botão fica vermelho com o ícone de parar). */
+  get micActive(): boolean {
+    return this.listening && (!this.wakeMode || this.wakeArmed);
+  }
+
+  /** iPhone: troca a escuta contínua por uma escuta curta só para o pedido. */
+  private listenOnce(): void {
+    this.stopListening();
+    this.resumeWakeAfter = true;
+    void this.startListening(false);
+  }
+
+  /** Cancela o pedido em andamento e volta a esperar a palavra "LUCKY". */
+  private disarmWake(): void {
+    this.wakeArmed = false;
+    clearTimeout(this.wakeTimer);
+    clearTimeout(this.commandTimer);
+    this.commandBuffer = '';
+    this.interim = '';
+    if (this.mood === 'listening') this.mood = 'idle';
+    this.bubble = 'Microfone desligado. É só dizer “Lucky” ou tocar de novo.';
+    this.changeDetector.detectChanges();
+  }
+
   private armWake(timeout = 8000): void {
     this.wakeArmed = true;
     this.mood = 'listening';
     this.bubble = 'Sim? Estou ouvindo…';
-    void this.chime();
+    if (!this.isIOS) void this.chime();
     clearTimeout(this.wakeTimer);
     // Se não vier pedido em 8 s, volta a esperar a palavra "LUCKY".
     this.wakeTimer = setTimeout(() => {
@@ -2416,6 +2593,15 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.push('auron', 'O microfone só funciona em conexão segura (https ou localhost). Abra o LUCKY por https ou digite sua pergunta.');
       return;
     }
+    if (this.cloudStt) {
+      if (continuous) {
+        this.bubble = 'Toque no microfone e fale o seu pedido.';
+        this.changeDetector.detectChanges();
+      } else {
+        void this.recordOnce();
+      }
+      return;
+    }
     this.stopSpeaking();
     const Recognition = ((window as unknown as Record<string, unknown>)['SpeechRecognition'] ?? (window as unknown as Record<string, unknown>)['webkitSpeechRecognition']) as new () => SpeechRecognitionLike;
     const recognition = new Recognition();
@@ -2433,6 +2619,15 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         'no-speech': 'Não ouvi nada. Fale mais perto do microfone.',
         'language-not-supported': 'Este navegador não reconhece português. Use o Google Chrome.',
       };
+      if (CLOUD && 'MediaRecorder' in window && (event.error === 'network' || event.error === 'service-not-allowed')) {
+        this.cloudStt = true;
+        try { localStorage.setItem('lucky.stt', 'cloud'); } catch { /* sem armazenamento */ }
+        if (this.recognition === recognition) this.stopListening();
+        this.voiceProblem = '';
+        this.bubble = 'Vou te ouvir pelo servidor do LUCKY. Toque no microfone e fale.';
+        this.changeDetector.detectChanges();
+        return;
+      }
       const message = messages[event.error];
       if (!message) return;
       // No modo automático, silêncio é normal: só avisa erros reais.
@@ -2448,6 +2643,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         return;
       }
       if (this.recognition === recognition) this.stopListening();
+      if (!continuous && this.resumeWakeAfter) {
+        this.resumeWakeAfter = false;
+        if (this.wakeMode && !this.recognition) setTimeout(() => this.zone.run(() => { if (this.wakeMode && !this.recognition) void this.startListening(true); }), 400);
+      }
     });
     this.recognition = recognition;
     try {
@@ -2459,7 +2658,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.voiceProblem = '';
     this.mood = continuous ? 'idle' : 'listening';
     this.bubble = continuous ? 'Estou ouvindo. É só dizer “Lucky” e o seu pedido.' : 'Pode falar, estou ouvindo…';
-    await this.startMeter();
+    if (!this.isIOS) await this.startMeter();
     this.changeDetector.detectChanges();
   }
 
@@ -2567,6 +2766,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   }
 
   stopListening(): void {
+    const recorder = this.recorder;
+    this.recorder = undefined;
+    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch { /* já parado */ } }
     const recognition = this.recognition;
     this.recognition = undefined;
     try { recognition?.abort(); } catch { /* já parado */ }
@@ -2583,6 +2785,113 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     void this.audioContext?.close().catch(() => undefined);
     this.audioContext = undefined;
     this.levels = this.levels.map(() => 0.08);
+    this.changeDetector.detectChanges();
+  }
+
+  /** Grava um pedido e transcreve no servidor do LUCKY. Para sozinho quando você para de falar. */
+  private async recordOnce(): Promise<void> {
+    if (this.recorder) return;
+    this.stopListening();
+    this.stopSpeaking();
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch {
+      this.push('auron', 'Não consegui abrir o microfone. Libere o microfone para este site e tente de novo.', undefined, false);
+      return;
+    }
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((kind) => MediaRecorder.isTypeSupported?.(kind)) || '';
+    const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    this.recorder = recorder;
+    this.recordChunks = [];
+    this.audioStream = stream;
+    recorder.ondataavailable = (event) => { if (event.data.size) this.recordChunks.push(event.data); };
+    recorder.onstop = () => this.zone.run(() => {
+      if (this.recorder !== recorder) return; // cancelado
+      this.recorder = undefined;
+      void this.transcribe(recorder.mimeType || type || 'audio/webm');
+    });
+    recorder.start(250);
+    this.listening = true;
+    this.wakeArmed = true;
+    this.voiceProblem = '';
+    this.mood = 'listening';
+    this.interim = '';
+    this.bubble = 'Pode falar… (toque de novo para enviar)';
+    this.changeDetector.detectChanges();
+
+    // onda sonora + fim automático no silêncio
+    try {
+      const context = new AudioContext();
+      this.audioContext = context;
+      if (context.state === 'suspended') void context.resume().catch(() => undefined);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      const started = performance.now();
+      let heardAt = 0;
+      let lastLoud = 0;
+      const tick = () => {
+        if (this.recorder !== recorder) return;
+        analyser.getByteTimeDomainData(data);
+        let peak = 0;
+        for (const value of data) peak = Math.max(peak, Math.abs(value - 128));
+        const level = peak / 128;
+        const now = performance.now();
+        if (level > 0.09) { lastLoud = now; heardAt ||= now; }
+        this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
+        if ((heardAt && now - lastLoud > 1400) || (!heardAt && now - started > 8000) || now - started > 15000) {
+          this.finishRecording();
+          return;
+        }
+        this.changeDetector.detectChanges();
+        this.meterFrame = requestAnimationFrame(tick);
+      };
+      this.meterFrame = requestAnimationFrame(tick);
+    } catch {
+      setTimeout(() => { if (this.recorder === recorder) this.finishRecording(); }, 7000);
+    }
+  }
+
+  private finishRecording(): void {
+    const recorder = this.recorder;
+    if (!recorder) return;
+    cancelAnimationFrame(this.meterFrame);
+    if (recorder.state !== 'inactive') { try { recorder.stop(); } catch { /* já parado */ } }
+  }
+
+  private async transcribe(type: string): Promise<void> {
+    const audio = new Blob(this.recordChunks, { type });
+    this.recordChunks = [];
+    this.stopListening();
+    if (audio.size < 3000) {
+      this.bubble = 'Não ouvi nada. Toque no microfone e fale.';
+      this.changeDetector.detectChanges();
+      return;
+    }
+    this.mood = 'thinking';
+    this.bubble = 'Entendendo…';
+    this.changeDetector.detectChanges();
+    try {
+      const token = sessionToken();
+      const response = await fetch(`${luckyBase()}/stt`, {
+        method: 'POST',
+        headers: { 'Content-Type': type.split(';')[0], ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: audio,
+      });
+      const data = await response.json().catch(() => ({})) as { text?: string };
+      const text = String(data.text || '').trim().replace(new RegExp(`^\\s*${WAKE_WORD.source}[\\s,.!?]*`, 'i'), '').trim();
+      if (this.mood === 'thinking') this.mood = 'idle';
+      if (!response.ok || !text) {
+        this.bubble = 'Não entendi. Toque no microfone e fale de novo.';
+      } else {
+        this.send(text);
+      }
+    } catch {
+      if (this.mood === 'thinking') this.mood = 'idle';
+      this.bubble = 'Não consegui falar com o servidor. Confira a internet e tente de novo.';
+    }
     this.changeDetector.detectChanges();
   }
 
@@ -2633,6 +2942,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   // =====================================================================
 
   private watchArduino(): void {
+    if (!ARDUINO_ENABLED) return; // nuvem: sem Arduino
     this.subscriptions.push(timer(0, 1000).pipe(
       exhaustMap(() => this.http.get<{ cm?: number | null; status?: string }>(`${this.arduinoUrl}/reading`, { timeout: 4000 }).pipe(catchError(() => of(null)))),
     ).subscribe((reading) => {
@@ -2710,6 +3020,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   }
 
   private watchCameras(): void {
+    // Nuvem: não há análise de movimento; só carrega os nomes das câmeras.
+    if (CLOUD) {
+      this.cameraBridgeOnline = true;
+      this.http.get<LayoutSnapshot>(`${this.cameraUrl}/layout`).subscribe({ next: (layout) => { this.labels = layout.labels ?? {}; }, error: () => undefined });
+      return;
+    }
     this.subscriptions.push(timer(0, 3000).pipe(
       exhaustMap(() => this.http.get<VisionSnapshot>(`${this.cameraUrl}/vision`, { timeout: 2500 }).pipe(catchError(() => of(null)))),
     ).subscribe((vision) => {

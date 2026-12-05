@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, filter, map, of, switchMap, take, timeout, timer } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { arduinoBase } from './bridge-config';
 import { ClimateEvent, validClimateReading } from './climate-reading';
 
 interface EventBatch {
@@ -34,7 +34,7 @@ export class TemperatureComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.polling = timer(0, 1000).pipe(
       exhaustMap(() => this.http.get<EventBatch>(
-        `http://${savedAddress()}:${BRIDGE_PORT}/events?after=${this.last ?? 0}`,
+        `${arduinoBase()}/events?after=${this.last ?? 0}`,
         { timeout: 2500 },
       ).pipe(catchError(() => of(null)))),
     ).subscribe((batch) => {
@@ -63,7 +63,7 @@ export class TemperatureComponent implements OnInit, OnDestroy {
     this.testing = true;
     this.testState = 'waiting';
     this.testMessage = 'Aguardando uma nova leitura do sensor...';
-    const base = `http://${savedAddress()}:${BRIDGE_PORT}`;
+    const base = `${arduinoBase()}`;
 
     this.testSubscription = this.http.get<EventBatch>(`${base}/events?after=0`, { timeout: 2500 }).pipe(
       switchMap(({ last }) => timer(0, 1000).pipe(

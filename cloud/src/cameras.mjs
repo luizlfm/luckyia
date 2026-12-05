@@ -1,0 +1,136 @@
+// Câmeras pela nuvem: a Cloudflare busca no DVR (Intelbras/Dahua) pela internet
+// (porta HTTP aberta no roteador + DDNS) e entrega ao app só para quem fez login.
+// Vídeo: MJPEG (abre direto numa <img>). Foto: snapshot.cgi.
+import { getJson, putJson, seal, open, hex } from './store.mjs';
+
+export const SITE_STRIDE = 100;
+const MAX_SITES = 5;
+const MAX_CHANNELS = 32;
+
+const enc = new TextEncoder();
+const md5 = async (text) => hex(await crypto.subtle.digest('MD5', enc.encode(text)));
+
+const publicSite = (site) => {
+  const { password, ...rest } = site;
+  return { ...rest, rtspPort: site.httpPort, firstChannel: site.slot * SITE_STRIDE + 1 };
+};
+
+function parseChallenge(header) {
+  const out = {};
+  for (const match of String(header).matchAll(/(\w+)="?([^",]*)"?/g)) out[match[1].toLowerCase()] = match[2];
+  return out;
+}
+
+/** GET com autenticação Digest (o DVR responde 401 com o desafio; repetimos com a resposta). */
+async function digestFetch(url, username, password, signal) {
+  const first = await fetch(url, { signal });
+  if (first.status !== 401) return first;
+  const challenge = parseChallenge(first.headers.get('www-authenticate') || '');
+  try { await first.body?.cancel(); } catch { /* */ }
+  const { pathname, search } = new URL(url);
+  const uri = pathname + search;
+  const nc = '00000001';
+  const cnonce = hex(crypto.getRandomValues(new Uint8Array(8)));
+  const ha1 = await md5(`${username}:${challenge.realm}:${password}`);
+  const ha2 = await md5(`GET:${uri}`);
+  const qop = challenge.qop ? 'auth' : '';
+  const response = qop
+    ? await md5(`${ha1}:${challenge.nonce}:${nc}:${cnonce}:${qop}:${ha2}`)
+    : await md5(`${ha1}:${challenge.nonce}:${ha2}`);
+  let auth = `Digest username="${username}", realm="${challenge.realm}", nonce="${challenge.nonce}", uri="${uri}", response="${response}"`;
+  if (qop) auth += `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"`;
+  if (challenge.opaque) auth += `, opaque="${challenge.opaque}"`;
+  return fetch(url, { headers: { Authorization: auth }, signal });
+}
+
+export function createCameras(env) {
+  const sites = () => getJson(env, 'cameras.sites', []);
+
+  async function status() {
+    const list = await sites();
+    return {
+      configured: list.length > 0,
+      cloud: true,
+      sites: list.map(publicSite),
+      channels: list.flatMap((site) => Array.from({ length: site.channelCount }, (_, i) => ({
+        channel: site.slot * SITE_STRIDE + i + 1, site: site.slot, local: i + 1, status: 'online', error: '',
+      }))),
+    };
+  }
+
+  async function locate(channel) {
+    const list = await sites();
+    const site = list.find((item) => item.slot === Math.floor((channel - 1) / SITE_STRIDE));
+    const local = ((channel - 1) % SITE_STRIDE) + 1;
+    if (!site || local > site.channelCount) return null;
+    return { site, local, password: await open(env, site.password) };
+  }
+
+  const base = (site) => `http://${site.host}${site.httpPort && site.httpPort !== 80 ? `:${site.httpPort}` : ''}`;
+
+  return {
+    status,
+
+    async configure(input) {
+      const list = await sites();
+      const existing = Number.isInteger(input.slot) ? list.find((site) => site.slot === input.slot) : undefined;
+      const host = String(input.host || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const httpPort = input.rtspPort === undefined || input.rtspPort === '' ? 80 : Number(input.rtspPort);
+      const username = String(input.username || '').trim();
+      const newPassword = String(input.password || '');
+      const channelCount = Number(input.channelCount);
+      const validHost = /^(\d{1,3}(\.\d{1,3}){3}|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$/.test(host) && host.length <= 253;
+      if (/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) throw new Error('Esse é o endereço de dentro de casa. Use o endereço DDNS do DVR (ex.: minhacasa.ddns-intelbras.com.br).');
+      if (!validHost || !username || (!newPassword && !existing) || !Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535
+        || !Number.isInteger(channelCount) || channelCount < 1 || channelCount > MAX_CHANNELS) {
+        throw new Error(`Informe endereço DDNS, porta HTTP, usuário, senha e de 1 a ${MAX_CHANNELS} canais`);
+      }
+      let slot = existing?.slot;
+      if (slot === undefined) {
+        slot = Array.from({ length: MAX_SITES }, (_, i) => i).find((candidate) => !list.some((site) => site.slot === candidate));
+        if (slot === undefined) throw new Error(`Limite de ${MAX_SITES} locais atingido`);
+      }
+      const site = {
+        slot, name: String(input.name || '').trim().slice(0, 40) || existing?.name || `Local ${slot + 1}`,
+        host, httpPort, username, password: newPassword ? await seal(env, newPassword) : existing.password,
+        channelCount, defaultQuality: input.streamType === 'main' ? 'hd' : 'sd',
+      };
+      // Testa antes de salvar: pega uma foto do canal 1.
+      const test = await digestFetch(`${base(site)}/cgi-bin/snapshot.cgi?channel=1`, username, newPassword || await open(env, existing.password), AbortSignal.timeout(10000))
+        .catch(() => null);
+      if (!test) throw new Error('Não consegui alcançar o DVR pela internet. Confira o DDNS e se a porta está aberta no roteador.');
+      if (test.status === 401) throw new Error('O DVR recusou o usuário ou a senha.');
+      if (!test.ok) throw new Error(`O DVR respondeu com erro (${test.status}).`);
+      try { await test.body?.cancel(); } catch { /* */ }
+      await putJson(env, 'cameras.sites', [...list.filter((item) => item.slot !== slot), site].sort((a, b) => a.slot - b.slot));
+      return { ...(await status()), site: publicSite(site) };
+    },
+
+    async disconnect(slot) {
+      const list = await sites();
+      await putJson(env, 'cameras.sites', slot === undefined ? [] : list.filter((site) => site.slot !== slot));
+      return status();
+    },
+
+    /** Foto atual do canal. */
+    async snapshot(channel) {
+      const found = await locate(channel);
+      if (!found) return new Response('Câmera não configurada', { status: 404 });
+      const upstream = await digestFetch(`${base(found.site)}/cgi-bin/snapshot.cgi?channel=${found.local}`, found.site.username, found.password, AbortSignal.timeout(10000));
+      if (!upstream.ok) return new Response('O DVR não respondeu', { status: 502 });
+      return new Response(upstream.body, { headers: { 'Content-Type': upstream.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'no-store' } });
+    },
+
+    /** Vídeo ao vivo MJPEG (sd = substream, hd = principal). Repassa o fluxo sem processar. */
+    async mjpeg(channel, quality) {
+      const found = await locate(channel);
+      if (!found) return new Response('Câmera não configurada', { status: 404 });
+      const subtype = quality === 'hd' ? 0 : 1;
+      const upstream = await digestFetch(`${base(found.site)}/cgi-bin/mjpg/video.cgi?channel=${found.local}&subtype=${subtype}`, found.site.username, found.password);
+      if (!upstream.ok) return new Response('O DVR não respondeu', { status: 502 });
+      return new Response(upstream.body, {
+        headers: { 'Content-Type': upstream.headers.get('content-type') || 'multipart/x-mixed-replace', 'Cache-Control': 'no-store' },
+      });
+    },
+  };
+}

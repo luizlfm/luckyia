@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
-import { ADDRESS_KEY, BRIDGE_PORT, DEFAULT_ADDRESS, savedAddress } from './bridge-config';
+import { ADDRESS_KEY, ARDUINO_ENABLED, DEFAULT_ADDRESS, savedAddress, arduinoBase } from './bridge-config';
 import { AuronUiService } from './auron-ui.service';
 import { SCREENS } from './auron-scenes';
 import { AuthService } from './auth.service';
@@ -28,7 +28,7 @@ export class HomePage implements OnInit, OnDestroy {
   computerAddress = DEFAULT_ADDRESS;
   connected = false;
   /** Arduino já mandou dados alguma vez neste aparelho. Sem isso, nada de Arduino aparece na tela. */
-  arduinoLinked = (() => { try { return localStorage.getItem('lucky.arduinoLinked') === '1'; } catch { return false; } })();
+  arduinoLinked = ARDUINO_ENABLED && (() => { try { return localStorage.getItem('lucky.arduinoLinked') === '1'; } catch { return false; } })();
   statusMessage = 'Desconectado';
   distance: number | null = null;
   lastUpdate: Date | null = null;
@@ -64,7 +64,8 @@ export class HomePage implements OnInit, OnDestroy {
       this.changeDetector.detectChanges();
     });
     this.computerAddress = savedAddress();
-    this.toggleConnection();
+    // Na nuvem não há Arduino: nada de consultar a ponte dele a cada segundo.
+    if (ARDUINO_ENABLED) this.toggleConnection();
     // Controle remoto: o LUCKY (voz/cena) troca de tela ou volta.
     this.uiSubscription = this.ui.screen$.subscribe((command) => {
       if (command.type === 'back') this.goBack();
@@ -155,7 +156,7 @@ export class HomePage implements OnInit, OnDestroy {
       .pipe(
         exhaustMap(() =>
           this.http
-            .get<SensorReading>(`http://${address}:${BRIDGE_PORT}/reading`, { timeout: 4000 })
+            .get<SensorReading>(`${arduinoBase(address)}/reading`, { timeout: 4000 })
             .pipe(
               catchError(() => {
                 this.failures++;

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste do microfone · LUCKY</title>
+<style>
+  body { margin: 0; padding: 20px; background: #06101c; color: #e6f3fb; font: 16px system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { color: #9fb6c8; margin: 0 0 16px; }
+  button { padding: 14px 22px; border: 0; border-radius: 12px; background: #0891b2; color: #fff; font-size: 17px; font-weight: 600; }
+  button.on { background: #dc2626; }
+  #heard { margin: 18px 0; padding: 14px; min-height: 48px; border: 1px solid #1e4a63; border-radius: 12px; font-size: 18px; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; color: #9fb6c8; }
+  .err { color: #f87171; } .ok { color: #4ade80; }
+</style>
+</head>
+<body>
+<h1>Teste do microfone</h1>
+<p>Toque em “Testar”, fale qualquer frase e veja se o texto aparece. Depois mande uma captura desta tela.</p>
+<button id="go">Testar</button>
+<div id="heard">—</div>
+<div id="log"></div>
+<script>
+  const log = (msg, cls) => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + '  ' + msg; if (cls) d.className = cls; document.getElementById('log').prepend(d); };
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  log('Navegador: ' + navigator.userAgent);
+  log('Conexão segura: ' + window.isSecureContext + ' · Reconhecimento de voz: ' + (R ? 'sim' : 'NÃO'), R && window.isSecureContext ? 'ok' : 'err');
+  let rec = null;
+  document.getElementById('go').onclick = () => {
+    const btn = document.getElementById('go');
+    if (rec) { rec.stop(); return; }
+    if (!R) { log('Este navegador não tem reconhecimento de voz.', 'err'); return; }
+    rec = new R();
+    rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
+    ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend'].forEach((n) => rec.addEventListener(n, () => log('evento: ' + n)));
+    rec.onresult = (e) => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; document.getElementById('heard').textContent = t; log('ouvido: ' + t + (e.results[e.results.length - 1].isFinal ? ' (final)' : ''), 'ok'); };
+    rec.onerror = (e) => log('ERRO: ' + e.error + (e.message ? ' — ' + e.message : ''), 'err');
+    rec.onend = () => { log('evento: end'); rec = null; btn.textContent = 'Testar'; btn.className = ''; };
+    try { rec.start(); btn.textContent = 'Parar'; btn.className = 'on'; } catch (err) { log('ERRO ao iniciar: ' + err.message, 'err'); rec = null; }
+  };
+</script>
+</body>
+</html>

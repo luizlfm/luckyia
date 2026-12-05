@@ -1,0 +1,339 @@
+// LUCKY na nuvem (Cloudflare Worker): substitui a ponte do PC.
+// Tudo exige login, exceto /health e as rotas de entrar.
+import { createAuth } from './auth.mjs';
+import { createTuya, syncSmartLife } from './tuya.mjs';
+import { createKnowledge, createLlm } from './brain.mjs';
+import { createCameras } from './cameras.mjs';
+import { getJson, putJson } from './store.mjs';
+import { catalog, sanitizeVoice, DEFAULT_SAY } from './voice.mjs';
+
+const ADMIN_ONLY = ['/configure', '/disconnect', '/tuya/config', '/tuya/disconnect', '/tuya/forget', '/tuya/restore', '/tuya/settings', '/llm/settings', '/tts/settings', '/tts/pronunciations', '/vision', '/vision/reset', '/layout'];
+
+function allowedOrigin(origin) {
+  if (!origin) return '';
+  try {
+    const { hostname, protocol } = new URL(origin);
+    if (protocol === 'https:' && /^luckyia-8898f\.(web\.app|firebaseapp\.com)$/.test(hostname)) return origin;
+    if (protocol === 'capacitor:' || hostname === 'localhost' || hostname === '127.0.0.1') return origin;
+    if (/^192\.168\.\d+\.\d+$/.test(hostname)) return origin;
+  } catch { /* */ }
+  return '';
+}
+
+function cors(request) {
+  const origin = allowedOrigin(request.headers.get('origin'));
+  return origin ? {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  } : { Vary: 'Origin' };
+}
+
+const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+async function body(request, limit = 65536) {
+  const text = await request.text();
+  if (text.length > limit) throw Object.assign(new Error('Pedido muito grande'), { status: 413 });
+  try { return text ? JSON.parse(text) : {}; } catch { throw Object.assign(new Error('JSON inválido'), { status: 400 }); }
+}
+
+const VISION_OFF = () => ({
+  enabled: false, available: false, error: 'A análise de movimento só funciona com a ponte do PC de casa.',
+  inferenceMs: 0, analyzedPerSecond: 0, serverNow: Date.now(), clocks: {}, today: {}, channels: {},
+  alerts: { enabled: false, channels: [], kinds: [], cooldownSec: 60, beeps: 1, sound: 0, channelSounds: {}, schedule: { mode: 'always', start: '22:00', end: '06:00' }, active: false, arduinoOnline: false, arduinoError: 'Sem Arduino na versão online.', recent: [] },
+  cloud: true,
+});
+
+async function route(request, env, ctx) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+  const auth = createAuth(env);
+
+  if (method === 'GET' && path === '/health') return json(200, { service: 'lucky-cloud', ok: true });
+
+  // ---------- Contas ----------
+  if (path.startsWith('/auth/')) {
+    const me = await auth.userFrom(request, url);
+    const fail = (status, error) => json(status, { ok: false, error });
+    try {
+      if (method === 'GET' && path === '/auth/me') {
+        if (me) return json(200, { ok: true, user: me });
+        return json(401, { ok: false, error: 'Entre novamente.', setup: await auth.needsSetup() });
+      }
+      if (method === 'POST' && path === '/auth/login') {
+        const input = await body(request, 4096);
+        const result = await auth.login(input.login, input.password);
+        return json(result.ok ? 200 : 401, result);
+      }
+      if (method === 'POST' && path === '/auth/setup') {
+        const input = await body(request, 4096);
+        return json(200, await auth.setup(input));
+      }
+      if (method === 'POST' && path === '/auth/logout') return json(200, await auth.logout(request, url));
+      if (!me) return fail(401, 'Entre novamente.');
+      if (method === 'POST' && path === '/auth/password') {
+        const input = await body(request, 4096);
+        return json(200, { ok: true, user: await auth.changePassword(me.id, input.current, input.next) });
+      }
+      if (me.role !== 'admin') return fail(403, 'Só o administrador pode gerenciar contas.');
+      if (method === 'GET' && path === '/auth/users') return json(200, { ok: true, users: await auth.list() });
+      if (method === 'POST' && path === '/auth/users') return json(200, { ok: true, user: await auth.upsert(await body(request, 4096)) });
+      if (method === 'POST' && path === '/auth/users/remove') {
+        const input = await body(request, 4096);
+        return json(200, await auth.remove(String(input.id), me.id));
+      }
+      return fail(404, 'Rota desconhecida');
+    } catch (error) {
+      return fail(error.status || 400, error.message || 'Falha');
+    }
+  }
+
+  // ---------- Daqui para baixo: só com login ----------
+  const user = await auth.userFrom(request, url);
+  if (!user) return json(401, { ok: false, error: 'Entre novamente.' });
+  if (user.role !== 'admin' && method === 'POST' && ADMIN_ONLY.some((p) => path === p || path.startsWith(`${p}/`))) {
+    return json(403, { ok: false, error: 'Só o administrador pode mudar isso.' });
+  }
+
+  const tuya = createTuya(env);
+  const knowledge = createKnowledge(env);
+  const cameras = createCameras(env);
+
+  try {
+    // Arduino: só existe com a ponte do PC.
+    if (path === '/arduino' || path.startsWith('/arduino/')) return json(503, { error: 'O Arduino só funciona com a ponte do PC de casa.' });
+
+    if (method === 'GET' && path === '/system/info') {
+      return json(200, { cloud: true, host: 'Cloudflare', platform: 'nuvem', uptime: 0, clients: [] });
+    }
+
+    // ---------- Câmeras ----------
+    if (method === 'GET' && path === '/status') return json(200, await cameras.status());
+    if (method === 'POST' && path === '/configure') return json(200, await cameras.configure(await body(request, 8192)));
+    if (method === 'POST' && path === '/disconnect') return json(200, await cameras.disconnect(url.searchParams.has('site') ? Number(url.searchParams.get('site')) : undefined));
+    const camMatch = method === 'GET' && path.match(/^\/cam\/(\d+)\/(sd|hd|snapshot)$/);
+    if (camMatch) {
+      const channel = Number(camMatch[1]);
+      return camMatch[2] === 'snapshot' ? cameras.snapshot(channel) : cameras.mjpeg(channel, camMatch[2]);
+    }
+
+    // ---------- Análise de movimento (não existe na nuvem) ----------
+    if (path === '/vision' || path.startsWith('/vision/')) {
+      if (path === '/vision/counts') return json(200, { date: url.searchParams.get('date') || '', channels: {}, total: {} });
+      return json(200, VISION_OFF());
+    }
+
+    // ---------- IA ----------
+    const llm = createLlm(env, knowledge);
+    if (method === 'GET' && path === '/llm/status') return json(200, await llm.status());
+    if (method === 'POST' && path.startsWith('/llm/')) {
+      const input = await body(request, 16384);
+      try {
+        if (path === '/llm/ask') return json(200, await llm.ask(input.text));
+        if (path === '/llm/settings') return json(200, await llm.settings(input));
+        if (path === '/llm/suggest') {
+          const scenes = ((await getJson(env, 'scenes', {})).scenes ?? []).map((scene) => scene.name);
+          const devices = new Set(Array.isArray(input.devices) ? input.devices.map(String) : []);
+          for (const d of (await getJson(env, 'devices', {})).devices ?? []) if (d?.name) devices.add(d.name);
+          for (const d of (await tuya.cached()).devices ?? []) if (d?.name) devices.add(d.name);
+          return json(200, await llm.suggest({ scenes, devices: [...devices] }));
+        }
+      } catch (error) {
+        return json(503, { text: null, error: error.message || 'Falha na IA' });
+      }
+      return json(404, { error: 'Rota desconhecida' });
+    }
+
+    // ---------- Conhecimento ----------
+    if (method === 'GET' && path === '/ask') {
+      const question = (url.searchParams.get('q') || '').slice(0, 300);
+      const answer = question ? await knowledge.ask(question, url.searchParams.get('web') !== '0') : null;
+      return json(200, answer ?? { text: null });
+    }
+    if (method === 'GET' && path === '/route') {
+      const from = (url.searchParams.get('from') || '').slice(0, 80);
+      const to = (url.searchParams.get('to') || '').slice(0, 80);
+      if (!from || !to) return json(400, { error: 'Informe origem e destino' });
+      try { return json(200, await knowledge.route(from, to)); } catch { return json(502, { text: 'Não consegui calcular a rota agora. Tente de novo em instantes.' }); }
+    }
+    if (method === 'POST' && path === '/learn/pref') {
+      const input = await body(request, 4096);
+      return json(200, await knowledge.setPref(String(input.key), input.value));
+    }
+    if (method === 'POST' && (path === '/learn/remove' || path === '/learn/update')) {
+      const input = await body(request, 4096);
+      return json(200, path === '/learn/remove' ? await knowledge.remove(input.at) : await knowledge.update(input.at, input.question, input.answer));
+    }
+    if (method === 'GET' && path === '/forecast/today') {
+      try { return json(200, await knowledge.hourly()); } catch { return json(200, { city: '', points: [] }); }
+    }
+    if (method === 'GET' && path === '/learn') return json(200, await knowledge.list());
+    if (method === 'POST' && (path === '/learn' || path === '/forget')) {
+      const input = await body(request, 4096);
+      return json(200, path === '/learn' ? await knowledge.learn(input.question, input.answer) : await knowledge.forget(String(input.question || '')));
+    }
+
+    // ---------- Ouvir: transcreve a fala (quando o reconhecimento do navegador não funciona) ----------
+    if (method === 'POST' && path === '/stt') {
+      const audio = new Uint8Array(await request.arrayBuffer());
+      if (audio.length < 1000) return json(400, { ok: false, error: 'Áudio vazio.' });
+      if (audio.length > 4_000_000) return json(413, { ok: false, error: 'Fala longa demais.' });
+      let bin = '';
+      for (let i = 0; i < audio.length; i += 0x8000) bin += String.fromCharCode(...audio.subarray(i, i + 0x8000));
+      const result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(bin), language: 'pt', task: 'transcribe' });
+      let text = String(result?.text || '').trim();
+      // o Whisper "inventa" estas frases quando só há silêncio
+      if (/amara\.org|legendas? (pela|por)|obrigad[oa] por assistir|inscreva-se/i.test(text) || !/[a-zà-ú0-9]/i.test(text)) text = '';
+      return json(200, { ok: true, text });
+    }
+
+    // ---------- Voz: na nuvem quem fala é o próprio aparelho ----------
+    // A fala é gerada no próprio aparelho (Piper no navegador); aqui ficam as escolhas.
+    if (method === 'GET' && path === '/tts') return json(503, { error: 'Na versão online a voz é gerada no próprio aparelho.' });
+    if (method === 'GET' && path === '/tts/voices') return json(200, catalog(await getJson(env, 'tts.settings', null)));
+    if (method === 'POST' && path === '/tts/settings') {
+      const settings = sanitizeVoice(await body(request, 4096));
+      await putJson(env, 'tts.settings', settings);
+      return json(200, settings);
+    }
+    if (path === '/tts/pronunciations') {
+      const list = await getJson(env, 'tts.pronunciations', {});
+      if (method === 'GET') return json(200, { custom: list, defaults: DEFAULT_SAY });
+      const input = await body(request, 4096);
+      const word = String(input.word ?? '').trim().slice(0, 40);
+      if (word.length < 2) throw new Error('Palavra muito curta');
+      const say = String(input.say ?? '').trim().slice(0, 60);
+      if (say) list[word] = say; else delete list[word];
+      await putJson(env, 'tts.pronunciations', list);
+      return json(200, { custom: list, defaults: DEFAULT_SAY });
+    }
+
+    // ---------- Dispositivos cadastrados ----------
+    if (method === 'GET' && path === '/devices') return json(200, await getJson(env, 'devices', { devices: [] }));
+    if (method === 'POST' && path === '/devices') {
+      const data = await body(request);
+      if (!Array.isArray(data.devices) || data.devices.length > 200) return json(400, { error: 'Dispositivos inválidos' });
+      await putJson(env, 'devices', { devices: data.devices, savedAt: Date.now() });
+      return json(200, { saved: true });
+    }
+    if (method === 'GET' && path === '/devices/status') {
+      const devices = (await getJson(env, 'devices', {})).devices ?? [];
+      const cloud = (await tuya.cached()).devices ?? [];
+      const status = {};
+      for (const device of devices) {
+        const item = device.platform === 'tuya' && device.tuyaId ? cloud.find((entry) => entry.id === device.tuyaId) : null;
+        status[device.id] = item
+          ? { id: device.id, online: item.online, on: item.on, detail: item.on === null ? (item.online ? 'online' : 'offline') : item.on ? 'ligado' : 'desligado' }
+          : { id: device.id, online: null, detail: 'só na rede de casa' };
+      }
+      return json(200, { status, serialPorts: [] });
+    }
+    if (method === 'POST' && path === '/devices/command') {
+      const input = await body(request, 8192);
+      const devices = (await getJson(env, 'devices', {})).devices ?? [];
+      const device = devices.find((item) => item.id === String(input.id));
+      if (!device) throw new Error('Dispositivo não encontrado');
+      if (device.platform !== 'tuya') throw new Error('Esse aparelho só é controlado pela rede de casa (com a ponte do PC).');
+      if (!device.tuyaId) throw new Error('Escolha qual aparelho do Smart Life é este (Editar → Controle).');
+      const action = ['on', 'off', 'toggle'].includes(input.action) ? input.action : 'toggle';
+      const result = await tuya.command(device.tuyaId, action === 'toggle' ? 'toggle' : action === 'on');
+      return json(200, { id: device.id, on: result.on });
+    }
+    if (method === 'GET' && path === '/network/scan') {
+      return json(200, { devices: [], scannedAt: Date.now(), ipFixed: 0, cloud: true, error: 'A busca na rede de casa só funciona com a ponte do PC.' });
+    }
+
+    // ---------- Smart Life ----------
+    if (path === '/tuya/local') {
+      if (method === 'GET') return json(200, await getJson(env, 'tuya.local', { rooms: {}, groups: [] }));
+      const input = await body(request);
+      const rooms = Object.fromEntries(Object.entries(input.rooms ?? {}).filter(([id, room]) => /^[a-z0-9]{6,40}$/i.test(id) && typeof room === 'string').map(([id, room]) => [id, room.trim().slice(0, 30)]));
+      const groups = (Array.isArray(input.groups) ? input.groups : []).slice(0, 50).map((group) => ({
+        id: String(group.id || Math.random().toString(36).slice(2, 10)).slice(0, 20),
+        name: String(group.name || 'Grupo').trim().slice(0, 40),
+        room: String(group.room || '').trim().slice(0, 30),
+        members: (Array.isArray(group.members) ? group.members : []).slice(0, 40)
+          .filter((member) => /^[a-z0-9]{6,40}$/i.test(String(member.deviceId)) && /^[a-z0-9_]{0,40}$/i.test(String(member.code ?? '')))
+          .map((member) => ({ deviceId: String(member.deviceId), code: String(member.code ?? '') })),
+      }));
+      await putJson(env, 'tuya.local', { rooms, groups, savedAt: Date.now() });
+      return json(200, { rooms, groups });
+    }
+    if (path.startsWith('/tuya/')) {
+      if (method === 'GET' && path === '/tuya/status') return json(200, { ...(await tuya.status()), regions: tuya.regions() });
+      if (method === 'GET' && path === '/tuya/cache') return json(200, await tuya.cached());
+      if (method === 'POST' && path === '/tuya/config') return json(200, await tuya.configure(await body(request, 4096)));
+      if (method === 'POST' && path === '/tuya/disconnect') { await tuya.disconnect(); return json(200, { ok: true }); }
+      if (method === 'POST' && path === '/tuya/forget') { await tuya.forget(); return json(200, { ok: true }); }
+      if (method === 'POST' && path === '/tuya/restore') return json(200, await tuya.restore());
+      if (method === 'POST' && path === '/tuya/sync') { const result = await syncSmartLife(env, tuya, 'manual'); return json(200, { ...(await tuya.cached()), result }); }
+      if (method === 'POST' && path === '/tuya/settings') { const input = await body(request, 4096); return json(200, await tuya.setAutoSync(input.autoSync === true)); }
+      if (method === 'POST' && path === '/tuya/refresh') return json(200, await tuya.refresh());
+      if (method === 'POST' && path === '/tuya/command') {
+        const input = await body(request, 8192);
+        if (!/^[a-z0-9]{6,40}$/i.test(String(input.id))) throw new Error('Aparelho inválido');
+        const raw = input.value;
+        const value = raw === 'toggle' ? 'toggle'
+          : typeof raw === 'boolean' || (typeof raw === 'number' && Number.isFinite(raw)) ? raw
+            : typeof raw === 'string' && /^[a-z0-9_]{1,24}$/i.test(raw) ? raw : raw === true;
+        if (input.code && !/^[a-z0-9_]{1,40}$/i.test(String(input.code))) throw new Error('Código inválido');
+        if (Array.isArray(input.commands)) {
+          const commands = input.commands.slice(0, 12).filter((item) => /^[a-z0-9_]{1,40}$/i.test(String(item?.code)) && ['boolean', 'number', 'string'].includes(typeof item.value))
+            .map((item) => ({ code: String(item.code), value: typeof item.value === 'string' ? item.value.slice(0, 24) : item.value }));
+          if (!commands.length) throw new Error('Nenhum comando válido');
+          return json(200, await tuya.commandMany(String(input.id), commands));
+        }
+        return json(200, await tuya.command(String(input.id), value, input.code ? String(input.code) : undefined));
+      }
+      if (method === 'POST' && path === '/tuya/scene') { const input = await body(request, 4096); return json(200, await tuya.runScene(String(input.homeId), String(input.sceneId))); }
+      if (method === 'POST' && path === '/tuya/automation') { const input = await body(request, 4096); return json(200, await tuya.setAutomation(String(input.homeId), String(input.automationId), input.enabled === true)); }
+      return json(404, { error: 'Rota Smart Life desconhecida' });
+    }
+
+    // ---------- Cenas e organização das telas ----------
+    if (method === 'GET' && path === '/scenes') return json(200, await getJson(env, 'scenes', { firstRun: true }));
+    if (method === 'POST' && path === '/scenes') {
+      const data = await body(request);
+      if (!Array.isArray(data.scenes) || !Array.isArray(data.commands) || data.scenes.length > 50 || data.commands.length > 100) return json(400, { error: 'Cenas inválidas' });
+      await putJson(env, 'scenes', { scenes: data.scenes, commands: data.commands, savedAt: Date.now() });
+      return json(200, { saved: true });
+    }
+    if (method === 'GET' && path === '/layout') return json(200, await getJson(env, 'layout', {}));
+    if (method === 'POST' && path === '/layout') {
+      const layout = await body(request, 32768);
+      if (!layout || typeof layout !== 'object' || Array.isArray(layout)) return json(400, { error: 'Organização inválida' });
+      await putJson(env, 'layout', { ...layout, savedAt: Date.now() });
+      return json(200, { saved: true });
+    }
+
+    return json(404, { error: 'Rota desconhecida' });
+  } catch (error) {
+    return json(error.status || 400, { error: error.message || 'Falha' });
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const headers = cors(request);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    let response;
+    try {
+      response = await route(request, env, ctx);
+    } catch (error) {
+      response = json(500, { error: error.message || 'Erro interno' });
+    }
+    const out = new Response(response.body, response);
+    for (const [key, value] of Object.entries(headers)) out.headers.set(key, value);
+    return out;
+  },
+
+  /** Sincronização automática do Smart Life (a cada 10 min). */
+  async scheduled(event, env, ctx) {
+    const tuya = createTuya(env);
+    const status = await tuya.status();
+    if (status.configured && status.autoSync) ctx.waitUntil(syncSmartLife(env, tuya, 'automática').catch(() => undefined));
+  },
+};

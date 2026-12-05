@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
 import { EXAMPLE_SCENES, Scene, ScenesFile } from './auron-scenes';
-import { savedAddress } from './bridge-config';
+import { luckyBase } from './bridge-config';
 
 /**
  * Ponte entre a tela Automação (edita) e o LUCKY (executa por voz/botão).
@@ -22,7 +22,7 @@ export class AuronScenesService {
   isExample = false;
 
   private get url(): string {
-    return `http://${savedAddress()}:8766/scenes`;
+    return `${luckyBase()}/scenes`;
   }
 
   async load(): Promise<ScenesFile> {

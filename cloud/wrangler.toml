@@ -1,0 +1,20 @@
+# LUCKY na nuvem (Cloudflare Worker). Publicar: npx wrangler deploy (nesta pasta).
+# Segredos (não ficam no código): wrangler secret put DATA_KEY / SETUP_CODE
+name = "lucky-api"
+main = "src/index.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lucky-db"
+database_id = "86154d98-3302-41e5-ad39-87f9ddd434fe"
+
+[ai]
+binding = "AI"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[observability]
+enabled = true

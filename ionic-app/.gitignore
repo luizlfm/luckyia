@@ -68,3 +68,9 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# vozes do LUCKY (60 MB cada; copiadas de bridge/tts/voices)
+/voices/
+
+# cache do deploy do Firebase
+/.firebase/

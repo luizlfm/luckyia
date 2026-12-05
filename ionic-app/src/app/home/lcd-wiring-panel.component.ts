@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BRIDGE_PORT, savedAddress } from './bridge-config';
+import { arduinoBase } from './bridge-config';
 import { DeviceEvent, isTestDone, selfTestPinResults } from './hardware-tests';
 import {
   ColorAssignments,
@@ -86,7 +86,7 @@ export class LcdWiringPanelComponent implements OnDestroy {
     }
     this.autoRunning = true;
     this.autoMessage = 'Testando os pinos do Arduino...';
-    const base = `http://${savedAddress()}:${BRIDGE_PORT}`;
+    const base = `${arduinoBase()}`;
     try {
       const sent = await firstValueFrom(
         this.http.get<{ after: number }>(`${base}/command?name=selftest`, { timeout: 3000 }),
