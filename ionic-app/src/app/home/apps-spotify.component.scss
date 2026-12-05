@@ -197,3 +197,14 @@ input[type='range'] { width: 100%; height: 4px; margin: 0; accent-color: var(--g
   .list-head img, .ph.big { width: 104px; height: 104px; }
   .list-head h3 { font-size: 1.4rem; }
 }
+
+/* ===== CELULAR: "tocando agora" cabendo na tela (capa + nome em cima; barra, botões e volume na largura toda) ===== */
+@media (max-width: 760px) {
+  .np { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+  .np > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .np > :not(.np-cover):not(.np-meta) { grid-column: 1 / -1; }
+  .np-cover { grid-row: auto; }
+  .np .ctl { justify-content: center; flex-wrap: nowrap; gap: 6px; }
+  .layout { min-width: 0; }
+  .lib, .content { min-width: 0; max-width: 100%; box-sizing: border-box; }
+}

@@ -10,13 +10,17 @@
       <h1>{{ title }}</h1>
       @if (tab === 'aprendizado' || arduinoLinked) { <span><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon>{{ tab === 'aprendizado' ? 'Análise, predição e automações inteligentes' : connected ? 'Arduino Uno R3 conectado ao computador pela ponte USB' : 'Arduino Uno R3 aguardando conexão com a ponte USB' }}</span> }
     </div>
-    @if (arduinoLinked) {
-    <div class="header-connection" [class.offline]="!connected" role="status"><i></i>{{ connected ? 'Arduino online' : 'Arduino offline' }}</div>
-    @if (!connected) {
-      <button class="header-reconnect" type="button" (click)="toggleConnection()">Conectar</button>
-    }
+    @if (hub.hasMedia) {
+      <button type="button" class="player-toggle" [class.on]="!hub.dockHidden" (click)="hub.toggleDock()" [attr.aria-label]="hub.dockHidden ? 'Mostrar o player' : 'Esconder o player'" [title]="hub.dockHidden ? 'Mostrar o player' : 'Esconder o player'">
+        <ion-icon name="musical-notes" aria-hidden="true"></ion-icon>
+        <span>{{ hub.dockHidden ? 'Mostrar player' : 'Esconder player' }}</span>
+        @if (hub.dockHidden && (hub.youtubePlaying || hub.radioPlaying || hub.spotifyNow?.isPlaying)) { <i class="dt-live" aria-hidden="true"></i> }
+      </button>
     }
   </header>
+
+  <!-- player global: rodapé "tocando agora" + vídeo do YouTube que não para ao trocar de tela -->
+  <app-media-dock></app-media-dock>
 
   <div class="console-shell">
     @if (menuOpen) {

@@ -56,6 +56,10 @@ export class AuronUiService {
 
   /** Tela aberta agora (id da aba), mantida pela página principal. */
   currentScreen = 'inicio';
+  /** Barra do LUCKY no topo da tela Início: lê o status e aciona o microfone do assistente. */
+  statusText?: () => string;
+  micTap?: () => void;
+  micOn?: () => boolean;
   /** Tela de Câmeras está aberta agora? */
   cameraScreenOpen = false;
   private pending: UiCommand[] = [];

@@ -1,3 +1,4 @@
+import { MediaHubService } from './media-hub.service';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
@@ -33,10 +34,15 @@ export class HomePage implements OnInit, OnDestroy {
   distance: number | null = null;
   lastUpdate: Date | null = null;
   private polling?: Subscription;
-  private readonly ui = inject(AuronUiService);
+  readonly ui = inject(AuronUiService);
+  /** Texto digitado na barra do LUCKY do topo (tela Início). */
+  quickText = '';
+  sendQuick(): void { const text = this.quickText.trim(); if (!text) return; this.quickText = ''; this.ui.prompt(text); }
   private uiSubscription?: Subscription;
   private authSubscription?: Subscription;
   readonly auth = inject(AuthService);
+  /** Player global: botão do topo mostra/esconde o rodapé. */
+  readonly hub = inject(MediaHubService);
   /** Telas que o morador pode abrir (o resto é só do administrador). */
   private static readonly RESIDENT_TABS: HomeTab[] = ['inicio', 'apps', 'system', 'automacao', 'sobre'];
 

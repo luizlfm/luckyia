@@ -44,6 +44,35 @@ export class MediaHubService {
   /** Avisa as telas que algo mudou (para redesenhar). */
   readonly changed$ = new BehaviorSubject<number>(0);
   private bump(): void { this.zone.run(() => this.changed$.next(this.changed$.value + 1)); }
+  private lastTick = 0;
+  /** Avisa mudanças frequentes (tempo do vídeo) no máximo 4x por segundo; force = na hora. */
+  tick(force = false): void {
+    const now = performance.now();
+    if (!force && now - this.lastTick < 250) return;
+    this.lastTick = now;
+    this.bump();
+  }
+
+  /** Rodapé "tocando agora" escondido pelo usuário (fica guardado). */
+  dockHidden = this.read<boolean>('lucky.dock.hidden', false);
+  toggleDock(): void { this.dockHidden = !this.dockHidden; this.write('lucky.dock.hidden', this.dockHidden); this.bump(); }
+  /** Há vídeo carregado no player do YouTube. */
+  youtubeLoaded = false;
+  /** Tem algo no player (para mostrar o botão de mostrar/esconder). */
+  get hasMedia(): boolean { return this.youtubeLoaded || !!this.station || !!this.spotifyNow; }
+
+  /** Último player que começou a tocar (o rodapé e os comandos de voz usam). */
+  lastSource: 'youtube' | 'radio' | 'spotify' | null = null;
+
+  /** Quem recebe "pausa/próximo/volume" agora: o que está tocando; senão o último usado. */
+  controlTarget(youtubeLoaded: boolean): 'youtube' | 'radio' | 'spotify' {
+    if (this.youtubePlaying) return 'youtube';
+    if (this.radioPlaying || this.radioLoading) return 'radio';
+    if (this.spotifyNow?.isPlaying) return 'spotify';
+    if (this.lastSource === 'youtube' && youtubeLoaded) return 'youtube';
+    if (this.lastSource === 'radio' && this.station) return 'radio';
+    return youtubeLoaded && this.lastSource !== 'spotify' ? 'youtube' : 'spotify';
+  }
 
   // ---------- Navegação da tela Aplicativos ----------
   tab: AppsTab = 'spotify';
@@ -51,6 +80,10 @@ export class MediaHubService {
   /** Pedido pendente para o YouTube (ex.: voz "toca no YouTube …" antes da tela abrir). */
   youtubeQuery = '';
   mapQuery = '';
+  mapMode: 'd' | 'w' | 'r' | 'b' = 'd';
+  /** Voz "rota até X": a tela de Mapas (quando aberta) traça na hora. */
+  mapRoute?: (to: string, mode: 'd' | 'w' | 'r' | 'b', from?: string) => void;
+  mapFrom = '';
 
   // ---------- Rádio ----------
   readonly audio: HTMLAudioElement | null = typeof Audio !== 'undefined' ? new Audio() : null;
@@ -256,11 +289,100 @@ export class MediaHubService {
   /** Busca e toca no YouTube já aberto (voz: "toca no YouTube …"). */
   youtubeSearch?: (query: string) => void;
 
-  /** Só uma coisa toca por vez. */
+  // ---------- Spotify: o que está tocando (em qualquer aparelho) ----------
+  spotifyNow: { title: string; artist: string; image: string; isPlaying: boolean; progress: number; duration: number; shuffle: boolean; repeat: 'off' | 'context' | 'track'; at: number } | null = null;
+  spotifyVolume: number | null = null;
+  spotifyConnected = false;
+  /** A tela do Spotify está aberta (ela mesma atualiza o status; o rodapé não precisa consultar). */
+  spotifyScreenOpen = false;
+
+  /** Atualiza o "tocando agora" do Spotify. Se começou a tocar (ex.: pelo celular), para os outros. */
+  setSpotifyStatus(status: { connected: boolean; playing?: { title: string; artist: string; image: string; isPlaying: boolean; progress: number; duration: number; shuffle: boolean; repeat: 'off' | 'context' | 'track' } | null; device?: { volume: number | null } | null } | null): void {
+    const wasPlaying = !!this.spotifyNow?.isPlaying;
+    this.spotifyConnected = !!status?.connected;
+    const p = status?.playing;
+    this.spotifyNow = p ? { title: p.title, artist: p.artist, image: p.image, isPlaying: p.isPlaying, progress: p.progress, duration: p.duration, shuffle: p.shuffle, repeat: p.repeat, at: Date.now() } : null;
+    if (status?.device?.volume != null) this.spotifyVolume = status.device.volume;
+    if (!wasPlaying && this.spotifyNow?.isPlaying && Date.now() - this.ownStartAt > 4000) this.pauseOthers('spotify');
+    this.bump();
+  }
+
+  /** Comando para o Spotify (qualquer aparelho) pela API do LUCKY. */
+  async spotifyControl(action: string, value?: unknown): Promise<void> {
+    if (action === 'play') { this.pauseOthers('spotify'); void this.unlockSpotify(); }
+    if (this.spotifyNow) {
+      if (action === 'play') this.spotifyNow.isPlaying = true;
+      if (action === 'pause') this.spotifyNow.isPlaying = false;
+      if (action === 'shuffle') this.spotifyNow.shuffle = !!value;
+      if (action === 'repeat') this.spotifyNow.repeat = value as 'off' | 'context' | 'track';
+    }
+    if (action === 'volume') this.spotifyVolume = Number(value);
+    this.bump();
+    try { await firstValueFrom(this.http.post(`${luckyBase()}/spotify/control`, { action, value })); } catch { /* o próximo status corrige */ }
+  }
+
+  private ownStartAt = 0;
+
+  /** Só uma coisa toca por vez: quem começou para os outros (inclusive o Spotify em outro aparelho). */
   pauseOthers(source: 'radio' | 'spotify' | 'youtube'): void {
+    this.lastSource = source;
+    if (source === 'spotify') this.ownStartAt = Date.now();
     if (source !== 'radio' && this.audio && !this.audio.paused) this.audio.pause();
-    if (source !== 'spotify') void this.pauseSpotifyLocal();
+    if (source !== 'spotify') {
+      void this.pauseSpotifyLocal();
+      // Spotify tocando em outro aparelho (celular, caixa): pausa pela API
+      if (this.spotifyNow?.isPlaying && !(this.spotifyLocal && !this.spotifyLocal.paused)) {
+        this.spotifyNow.isPlaying = false;
+        firstValueFrom(this.http.post(`${luckyBase()}/spotify/control`, { action: 'pause' })).catch(() => undefined);
+      } else if (this.spotifyNow) this.spotifyNow.isPlaying = false;
+    }
     if (source !== 'youtube' && this.youtubePlaying) this.stopYoutube?.();
+    this.bump();
+  }
+
+  /** Alguma música/vídeo tocando agora (aqui ou no Spotify de outro aparelho). */
+  get anyPlaying(): boolean {
+    return this.youtubePlaying || this.radioPlaying || this.radioLoading || !!(this.spotifyLocal && !this.spotifyLocal.paused) || !!this.spotifyNow?.isPlaying;
+  }
+
+  // ---------- Pausa durante a conversa com o LUCKY ----------
+  /** Quem foi pausado porque você chamou o LUCKY (volta a tocar quando ele termina de responder). */
+  ducked: 'youtube' | 'radio' | 'spotify' | null = null;
+  duckedAt = 0;
+  private duckLocal = false;
+
+  /** "Lucky": pausa o que estiver tocando para ouvir o pedido e responder. */
+  duck(): void {
+    if (this.ducked) { this.duckedAt = Date.now(); return; }
+    this.duckLocal = false;
+    const source = this.youtubePlaying ? 'youtube' : this.radioPlaying || this.radioLoading ? 'radio' : (this.spotifyLocal && !this.spotifyLocal.paused) || this.spotifyNow?.isPlaying ? 'spotify' : null;
+    if (!source) return;
+    this.ducked = source;
+    this.duckedAt = Date.now();
+    if (source === 'youtube') this.stopYoutube?.();
+    else if (source === 'radio') { this.audio?.pause(); this.radioLoading = false; }
+    else if (this.spotifyLocal && !this.spotifyLocal.paused) { this.duckLocal = true; void this.pauseSpotifyLocal(); }
+    else {
+      if (this.spotifyNow) this.spotifyNow.isPlaying = false;
+      firstValueFrom(this.http.post(`${luckyBase()}/spotify/control`, { action: 'pause' })).catch(() => undefined);
+    }
+    this.bump();
+  }
+
+  /** O pedido mexeu no player (pausar, trocar, tocar outra coisa): não volta sozinho. */
+  cancelDuck(): void { this.ducked = null; }
+
+  /** Terminou a conversa: volta a tocar o que foi pausado (se nada mais começou). */
+  unduck(): void {
+    const source = this.ducked;
+    this.ducked = null;
+    if (!source || this.anyPlaying) return;
+    if (source === 'youtube') this.youtubeControl?.('play');
+    else if (source === 'radio' && this.station) void this.playRadio(this.station);
+    else if (source === 'spotify') {
+      if (this.duckLocal) { this.ownStartAt = Date.now(); void this.spotifyPlayer?.resume().catch(() => undefined); }
+      else void this.spotifyControl('play');
+    }
   }
 
   private read<T>(key: string, fallback: T): T {

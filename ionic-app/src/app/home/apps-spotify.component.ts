@@ -58,6 +58,7 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
   private libraryLoaded = false;
 
   ngOnInit(): void {
+    this.hub.spotifyScreenOpen = true;
     void this.refresh();
     this.timers.push(setInterval(() => { if (!document.hidden) void this.refresh(true); }, 4000));
     this.timers.push(setInterval(() => { if (this.status?.playing?.isPlaying && this.seeking === null) this.cd.detectChanges(); }, 1000));
@@ -70,6 +71,7 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
   private readonly onFocus = () => { if (!this.status?.connected) void this.refresh(true); };
 
   ngOnDestroy(): void {
+    this.hub.spotifyScreenOpen = false;
     this.timers.forEach(clearInterval);
     clearTimeout(this.volumeTimer);
     this.sub?.unsubscribe();
@@ -83,6 +85,7 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
       const status = await firstValueFrom(this.http.get<Status>(`${luckyBase()}/spotify/status`));
       this.status = status;
       this.fetchedAt = Date.now();
+      this.hub.setSpotifyStatus(status);
       if (status.device?.volume != null && !this.volumeTimer) this.volume = status.device.volume;
       if (!quiet) this.error = '';
       if (status.connected && !this.libraryLoaded) { this.libraryLoaded = true; void this.loadLibrary(); void this.loadQueue(); }
@@ -146,6 +149,7 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
   }
 
   async play(uri: string, context = '', list: Track[] = []): Promise<void> {
+    this.hub.pauseOthers('spotify');
     await this.hub.unlockSpotify();
     const active = this.status?.devices?.some((d) => d.active);
     const deviceId = !active && this.hub.spotifyReady ? this.hub.spotifyDeviceId : undefined;
@@ -154,7 +158,7 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
   }
 
   control(action: string, value?: unknown): Promise<void> {
-    if (action === 'play') void this.hub.unlockSpotify();
+    if (action === 'play') { this.hub.pauseOthers('spotify'); void this.hub.unlockSpotify(); }
     return this.run(action, () => firstValueFrom(this.http.post(`${luckyBase()}/spotify/control`, { action, value })));
   }
 

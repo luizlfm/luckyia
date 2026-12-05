@@ -567,12 +567,23 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private spotifyCheckTimer?: ReturnType<typeof setInterval>;
 
   private async musicReply(intent: MusicIntent): Promise<Reply> {
+    // pediu para pausar/trocar/tocar outra coisa: a música pausada pelo "Lucky" não volta sozinha
+    if (intent.kind !== 'volume' && intent.kind !== 'now' && intent.kind !== 'screen' && intent.kind !== 'route') this.hub.cancelDuck();
     if (intent.kind === 'screen') {
       if (intent.tab) this.hub.openTab(intent.tab);
       this.ui.send({ type: 'screen', id: intent.screen });
       const tabNames = { spotify: 'o Spotify', youtube: 'o YouTube', mapas: 'os Mapas', radios: 'as Rádios' } as const;
       const label = intent.tab ? tabNames[intent.tab] : intent.screen === 'apps' ? 'os Aplicativos' : `a tela ${this.screenLabel(intent.screen)}`;
       return { text: `Pronto, abri ${label}.`, ok: true };
+    }
+    // ---- Rota no mapa ----
+    if (intent.kind === 'route') {
+      this.hub.openTab('mapas');
+      if (this.hub.mapRoute) this.hub.mapRoute(intent.to, intent.mode, intent.from);
+      else { this.hub.mapQuery = intent.to; this.hub.mapMode = intent.mode; this.hub.mapFrom = intent.from ?? ''; }
+      this.ui.send({ type: 'screen', id: 'apps' });
+      const how = { d: '', w: ' a pé', r: ' de transporte público', b: ' de bicicleta' }[intent.mode];
+      return { text: `Mostrando a rota${how}${intent.from ? ` de ${intent.from}` : ''} até ${intent.to} no mapa.`, ok: true, source: 'Mapas' };
     }
     // ---- YouTube e Rádios (tocam dentro do LUCKY) ----
     if (intent.kind === 'youtube') {
@@ -586,9 +597,18 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const name = await this.hub.playRadioByName(intent.query).catch(() => null);
       return name ? { text: `Tocando a rádio ${name}.`, ok: true, source: 'Rádio' } : { text: `Não achei a rádio ${intent.query}.`, ok: false };
     }
-    // Controles vão para o que estiver tocando: vídeo aberto no YouTube > rádio > Spotify
+    // Controles vão para o que estiver tocando (senão o último usado): YouTube, rádio ou Spotify
     if (intent.kind === 'control' || intent.kind === 'volume') {
-      if (this.hub.youtubeControl) {
+      const target = this.hub.controlTarget(!!this.hub.youtubeControl);
+      if (target === 'radio' && this.hub.station) {
+        if (intent.kind === 'volume') {
+          this.hub.setRadioVolume(intent.value ?? this.hub.radioVolume + (intent.delta ?? 0));
+          return { text: `Volume da rádio em ${this.hub.radioVolume}%.`, ok: true };
+        }
+        if (intent.action === 'pause') { if (this.hub.radioPlaying || this.hub.radioLoading) this.hub.toggleRadio(); return { text: 'Rádio pausada.', ok: true }; }
+        if (intent.action === 'play') { if (!this.hub.radioPlaying) this.hub.toggleRadio(); return { text: 'Voltando a rádio.', ok: true }; }
+      }
+      if (target === 'youtube' && this.hub.youtubeControl) {
         if (intent.kind === 'volume') return { text: `Volume do vídeo em ${this.hub.youtubeVolume?.(intent.value, intent.delta)}%.`, ok: true };
         this.hub.youtubeControl(intent.action);
         const saidYt = { play: 'Continuando o vídeo.', pause: 'Vídeo pausado.', next: 'Próximo vídeo.', previous: 'Voltando o vídeo.' } as const;
@@ -614,6 +634,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         const p = status.playing;
         return p ? { text: `${p.isPlaying ? 'Está tocando' : 'Está pausado em'} ${p.title}, de ${p.artist}.`, ok: true } : { text: 'Nada tocando no Spotify agora.' };
       }
+      // Spotify vai tocar: para o vídeo/rádio
+      if (intent.kind === 'play' || (intent.kind === 'control' && intent.action !== 'pause')) this.hub.pauseOthers('spotify');
       if (intent.kind === 'play') {
         const result = await firstValueFrom(this.http.post<{ playing: string }>(`${base}/spotify/play`, { query: intent.query, type: intent.type }));
         this.spotifyConnected = true;
@@ -640,6 +662,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.ui.statusText = () => this.bubble;
+    this.ui.micTap = () => this.zone.run(() => this.toggleListening());
+    this.ui.micOn = () => this.micActive;
     if (CLOUD) {
       const checkSpotify = () => this.http.get<{ connected: boolean }>(`${luckyBase()}/spotify/status`).subscribe({ next: (s) => { this.spotifyConnected = !!s?.connected; }, error: () => undefined });
       checkSpotify();
@@ -701,9 +726,42 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.subscriptions.push(this.scenesService.runRequests.subscribe((scene) => this.zone.run(() => this.runSceneButton(scene, true))));
     void this.scenesService.load();
     void this.autoStartWake();
+    // Música pausada pelo "Lucky": volta a tocar quando ele termina de ouvir/pensar/falar.
+    this.duckTimer = setInterval(() => {
+      if (!this.hub.ducked) return;
+      const now = Date.now();
+      const busy = this.mood === 'listening' || this.mood === 'thinking' || this.mood === 'speaking' || this.wakeSending || !!this.recorder || now < this.nameHeardUntil;
+      if (busy) { this.duckBusyAt = now; return; }
+      // folga curta (entre o fim da fala e a próxima frase); no máximo 2 min pausado
+      if (now - this.duckBusyAt > 1500 || now - this.hub.duckedAt > 120000) this.zone.run(() => this.hub.unduck());
+    }, 400);
   }
 
+  /** Coluna de aplicativos da tela Início (computador). */
+  readonly appButtons = [
+    { tab: 'spotify', label: 'Spotify', icon: 'musical-notes', hint: 'Suas músicas e playlists' },
+    { tab: 'youtube', label: 'YouTube', icon: 'logo-youtube', hint: 'Vídeos e clipes' },
+    { tab: 'radios', label: 'Rádios', icon: 'radio', hint: 'Rádios ao vivo do Brasil' },
+    { tab: 'mapas', label: 'Mapas', icon: 'map', hint: 'Rotas e trânsito' },
+  ] as const;
+
+  appPlaying(tab: string): boolean {
+    if (tab === 'spotify') return !!this.hub.spotifyNow?.isPlaying || !!(this.hub.spotifyLocal && !this.hub.spotifyLocal.paused);
+    if (tab === 'youtube') return this.hub.youtubePlaying;
+    if (tab === 'radios') return this.hub.radioPlaying;
+    return false;
+  }
+
+  openApp(tab: 'spotify' | 'youtube' | 'radios' | 'mapas'): void {
+    this.hub.openTab(tab);
+    this.ui.send({ type: 'screen', id: 'apps' });
+  }
+
+  private duckTimer?: ReturnType<typeof setInterval>;
+  private duckBusyAt = 0;
+
   ngOnDestroy(): void {
+    clearInterval(this.duckTimer);
     clearInterval(this.spotifyCheckTimer);
     document.removeEventListener('pointerdown', this.outsideListener, true);
     document.removeEventListener('pointerdown', this.unlockAudio, true);
@@ -2607,6 +2665,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
 
   /** Som curto de "ativação" do LUCKY antes de falar. */
   private async chime(): Promise<void> {
+    // chamou o LUCKY: pausa a música/vídeo até ele terminar de responder
+    this.hub.duck();
+    this.duckBusyAt = Date.now();
     const context = this.ensurePlayerContext();
     if (!context) return;
     const now = context.currentTime;
@@ -3156,7 +3217,11 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const level = Math.min(1, peak);
       const now = performance.now();
       if (this.bubble.startsWith('Toque em qualquer lugar da tela')) { this.bubble = 'Estou ouvindo. É só dizer “Lucky” e o seu pedido.'; lastPaint = 0; }
-      floor = Math.min(0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * 0.002);
+      // Com música/vídeo tocando o "barulho de fundo" sobe rápido para acompanhar o som (senão a
+      // música inteira parecia fala, o trecho nunca terminava e o "Lucky" se perdia no meio).
+      const music = this.hub.anyPlaying;
+      const rise = music ? (heardAt ? 0.003 : 0.02) : 0.002;
+      floor = Math.min(music ? 0.45 : 0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * rise);
       // falando: precisa de voz mais forte (evita pegar a própria fala do LUCKY)
       const voiceLevel = this.mood === 'speaking' ? Math.max(0.2, floor * 2.6 + 0.08) : Math.max(0.08, floor * 1.6 + 0.03);
       this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
@@ -3180,7 +3245,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
           try { rec.requestData(); } catch { s.probed = false; }
         }
         const tail = now - heardAt > 2500 ? 900 : now - heardAt < 1100 ? 500 : 750;
-        if (heardAt && (now - lastLoud > tail || now - heardAt > 10000)) {
+        if (heardAt && (now - lastLoud > tail || now - heardAt > (music ? 5000 : 10000))) {
           // fim da fala: manda o trecho
           stopRec(true, voiceMs);
           heardAt = 0; voiceMs = 0;
@@ -3217,8 +3282,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     try {
       const heard = await this.sttText(audio, 'probe=1');
       if (loop !== this.wakeLoop || seg.done || seg.chimed || !heard) return;
-      const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
-      if (!lead || !(WAKE_WORD.test(lead[1]) || isWakeWord(lead[1]))) return;
+      if (this.wakeEnd(heard) < 0) return;
       // a própria voz do LUCKY dizendo "Lucky" no microfone
       if (speech && this.isOwnEcho(heard, speech)) return;
       seg.chimed = true;
@@ -3230,6 +3294,23 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.bubble = 'Pode falar, estou ouvindo…';
       this.changeDetector.detectChanges();
     } catch { /* sem internet: o trecho inteiro ainda é conferido */ }
+  }
+
+  /**
+   * Onde termina o "Lucky" no texto ouvido (-1 = não chamou). Tem que ser a primeira palavra (ou
+   * depois de "ei/oi"); com música tocando a letra pode vir antes, então aceita "Lucky" nas
+   * primeiras palavras (só a forma certa do nome, para a letra da música não disparar sozinha).
+   */
+  private wakeEnd(heard: string): number {
+    const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)[\s,.!?]*/i.exec(heard);
+    if (lead && (WAKE_WORD.test(lead[1]) || isWakeWord(lead[1]))) return lead[0].length;
+    if (!this.hub.anyPlaying && !this.hub.ducked) return -1;
+    const words = /([^\s,.!?]+)[\s,.!?]*/g;
+    let m: RegExpExecArray | null;
+    for (let n = 0; (m = words.exec(heard)) && n < 8; n++) {
+      if (/^(lucky|lucki|luky|luqui|lúqui)$/i.test(m[1])) return m.index + m[0].length;
+    }
+    return -1;
   }
 
   private async sttText(audio: Blob, query = ''): Promise<string> {
@@ -3279,10 +3360,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         return;
       }
       // "Lucky" tem que ser a primeira palavra (ou depois de "ei/oi"): nada de adivinhar
-      const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
-      const match = lead && (WAKE_WORD.test(lead[1]) || isWakeWord(lead[1])) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
-      if (match) {
-        const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
+      const end = this.wakeEnd(heard);
+      if (end >= 0) {
+        const rest = heard.slice(end).replace(/^[\s,.!?]+/, '').trim();
         // som de "estou ouvindo" assim que reconhece o nome (se ainda não bipou)
         beep();
         if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {

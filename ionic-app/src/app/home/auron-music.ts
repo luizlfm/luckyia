@@ -9,7 +9,30 @@ export type MusicIntent =
   | { kind: 'now' }
   | { kind: 'youtube'; query: string }
   | { kind: 'radio'; query: string }
-  | { kind: 'screen'; screen: string; tab?: 'spotify' | 'youtube' | 'mapas' | 'radios' };
+  | { kind: 'screen'; screen: string; tab?: 'spotify' | 'youtube' | 'mapas' | 'radios' }
+  | { kind: 'route'; to: string; mode: 'd' | 'w' | 'r' | 'b'; from?: string };
+
+/** "rota até o shopping", "como chego na rodoviária", "me leva para o centro a pé"… */
+export function parseRoute(text: string): MusicIntent | null {
+  const modeWords = /\s*\b(de carro|a pe|andando|caminhando|de bicicleta|de bike|de onibus|de transporte( publico)?|de metro)\b\s*/g;
+  const PREP = '(?:para|pra|pro|ate|ao|a|na|no|em|pela|pelo)';
+  const modeOf = (s: string): 'd' | 'w' | 'r' | 'b' => /\b(a pe|andando|caminhando)\b/.test(s) ? 'w' : /\b(bicicleta|bike)\b/.test(s) ? 'b' : /\b(onibus|transporte|metro)\b/.test(s) ? 'r' : 'd';
+  const clean = (s: string) => s.replace(modeWords, ' ').replace(/\b(por favor|agora|pra mim|para mim)\b/g, '').replace(/\s+/g, ' ').trim().replace(/^(o|a|os|as) /, '');
+  // "rota entre Arcos e Formiga", "rota de Arcos para Formiga", "caminho de BH até Divinópolis"
+  const between = /^(?:(?:me )?(?:mostra|mostre|mostrar|traca|trace|tracar|faz|faca|fazer|cria|crie|abre|abra|calcula|calcule|qual|quero|me da|me de|ver)?\s*(?:a |uma |o |um )?)?(?:rota|caminho|trajeto|percurso|distancia)\b(?:\s+(?:de carro|a pe|de bicicleta|de onibus))?\s+(?:entre\s+(.+?)\s+e\s+(.+)|d[eoa]s?\s+(.+?)\s+(?:para|pra|ate|a)\s+(.+))$/.exec(text);
+  if (between) {
+    const from = clean(between[1] ?? between[3]);
+    const to = clean(between[2] ?? between[4]);
+    if (from.length > 1 && to.length > 1) return { kind: 'route', from, to, mode: modeOf(text) };
+  }
+  const m = new RegExp(`^(?:(?:me )?(?:mostra|mostre|mostrar|traca|trace|tracar|faz|faca|fazer|cria|crie|abre|abra|calcula|calcule|qual|quero|me da|me de|ver|preciso de|qual e)?\\s*(?:a |uma |o |um )?)?(?:rota|caminho|trajeto|direcoes|direcao|percurso)\\b(?:${modeWords.source})?\\s*(?:mais rapid[ao] |melhor )?${PREP}\\s+(.+)$`).exec(text)
+    ?? new RegExp(`^(?:como (?:eu )?(?:chego|faco para chegar|faco pra chegar|vou|chegar)|me leva|me leve|leva eu|navegar|navega|navegue|me guia|me guie)(?:${modeWords.source})?\\s*${PREP}\\s+(.+)$`).exec(text);
+  if (!m) return null;
+  const to = m[m.length - 1].replace(modeWords, ' ').replace(/\b(por favor|agora|pra mim|para mim)\b/g, '').replace(/\s+/g, ' ').trim().replace(/^(o|a|os|as) /, '');
+  if (to.length < 2) return null;
+  const mode = /\b(a pe|andando|caminhando)\b/.test(text) ? 'w' : /\b(bicicleta|bike)\b/.test(text) ? 'b' : /\b(onibus|transporte|metro)\b/.test(text) ? 'r' : 'd';
+  return { kind: 'route', to, mode };
+}
 
 const OPEN_VERBS = '(?:abre|abrir|abra|abri|mostra|mostrar|mostre|exibe|exibir|exiba|entra|entrar|entre|acessa|acessar|acesse|vai|va|ir|vamos|leva|leve|me leva|me leve|quero ver|quero|volta|voltar|volte)';
 const APP_TABS: Array<[RegExp, 'spotify' | 'youtube' | 'mapas' | 'radios']> = [
@@ -50,11 +73,17 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
 
   const screen = parseScreen(text);
   if (screen) return screen;
+  const route = parseRoute(text);
+  if (route) return route;
   if (/\b(que|qual) (musica|cancao|faixa) (e essa|esta tocando|ta tocando|tocando)\b|\bo que (esta|ta) tocando\b/.test(text)) return { kind: 'now' };
 
   // 1) volume vem ANTES de tudo: "coloque o volume em 30" não é "toca …", "aumenta PARA 70" não é "parar"
   const volume = parseVolume(text, musical, connected);
   if (volume) return volume;
+
+  // "busca/sintoniza/abre a rádio X" também toca a rádio
+  const tune = /^(?:busca|buscar|busque|procura|procurar|procure|sintoniza|sintonizar|sintonize|abre|abrir|abra|liga|ligar|ligue|quero ouvir|bota|bote) (?:a |uma )?radio (?:da |do |de )?(.+)$/.exec(text);
+  if (tune?.[1]) return { kind: 'radio', query: tune[1].trim() };
 
   // 2) "toca …" (vem antes dos controles: "toca música para dormir" não é "parar")
   const play = new RegExp(`^${PLAY_VERBS}\\s+(?:(?:pra|para) (?:tocar|ouvir) )?(.+)$`).exec(text);

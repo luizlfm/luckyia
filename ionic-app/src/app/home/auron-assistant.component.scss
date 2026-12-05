@@ -782,3 +782,50 @@
 .avatar .ear.right { right: -24px; }
 .avatar .ear::before { top: -5px; bottom: -5px; right: -9px; width: 13px; }
 .avatar .ear::after { left: 1px; width: 10px; height: 44px; }
+
+/* ===== COMPUTADOR: Início cabe acima do player do rodapé (LUCKY IA e Conversa não ficam atrás dele) ===== */
+@media (min-width: 761px), (orientation: landscape) and (max-height: 520px) {
+  .auron:has(> .stage) { height: calc(100dvh - var(--hdr, 112px) - var(--pad, 50px) - 16px - var(--dock-h, 0px)); }
+}
+
+/* ===== COMPUTADOR: atalhos/cenas menores (6 por linha) e menos espaço vazio, para o microfone caber acima do player ===== */
+@media (min-width: 761px) {
+  .stage .quick { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 4px 16px 10px; }
+  .stage .quick button { gap: 6px; min-height: 0; padding: 7px 8px; border-radius: 9px; font-size: 0.72rem; line-height: 1.15; }
+  .stage .quick button ion-icon { font-size: 14px; }
+  .stage .wave { height: 26px; }
+  .stage .presence { padding-top: 14px; }
+}
+@media (min-width: 761px) and (max-width: 1400px) { .stage .quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ===== Inicio (computador): a mesma barra compacta das outras telas, no topo a direita ===== */
+.home-bar { display: none; }
+@media (min-width: 761px) {
+  .home-bar { position: fixed; z-index: 21; top: 22px; right: 22px; display: block; width: clamp(360px, 40vw, 700px); }
+}
+@media (min-width: 761px) and (max-width: 1100px) { .home-bar { width: clamp(320px, 52vw, 560px); } }
+
+/* ===== Inicio (computador): LUCKY e conversa um pouco menores + coluna de aplicativos ===== */
+.apps-col { display: none; }
+@media (min-width: 1101px) {
+  .auron > .stage { grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.95fr) minmax(210px, 0.5fr) !important; }
+  .apps-col { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--a-line-strong); border-radius: 16px; background: var(--a-panel); }
+  .apps-list { display: grid; align-content: start; gap: 10px; padding: 14px; overflow: auto; }
+  .app-btn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid var(--a-line-strong); border-radius: 13px; background: rgba(8, 22, 36, 0.7); color: #e6f1fb; text-align: left; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, background 0.15s; }
+  .app-btn:hover { border-color: rgba(34, 211, 238, 0.7); background: rgba(14, 40, 60, 0.8); box-shadow: 0 0 14px rgba(34, 211, 238, 0.2); }
+  .app-btn.on { border-color: rgba(34, 211, 238, 0.8); box-shadow: 0 0 16px rgba(34, 211, 238, 0.28); }
+  .app-ico { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-size: 22px; color: #fff; }
+  .app-btn[data-app='spotify'] .app-ico { background: linear-gradient(135deg, #1ed760, #128c3f); }
+  .app-btn[data-app='youtube'] .app-ico { background: linear-gradient(135deg, #ff3b3b, #b80f0f); }
+  .app-btn[data-app='radios'] .app-ico { background: linear-gradient(135deg, #f59e0b, #c2410c); }
+  .app-btn[data-app='mapas'] .app-ico { background: linear-gradient(135deg, #38bdf8, #2563eb); }
+  .app-txt { display: grid; flex: 1; gap: 2px; min-width: 0; }
+  .app-txt strong { font: 700 0.92rem 'DM Sans', sans-serif; }
+  .app-txt small { overflow: hidden; color: #8fa6bd; font-size: 0.72rem; text-overflow: ellipsis; white-space: nowrap; }
+  .app-btn.on .app-txt small { color: #22d3ee; }
+  .app-eq { display: flex; flex: none; align-items: flex-end; gap: 2px; height: 14px; }
+  .app-eq b { width: 3px; height: 100%; border-radius: 2px; background: #22d3ee; animation: app-eq 0.9s ease-in-out infinite; }
+  .app-eq b:nth-child(2) { animation-delay: 0.2s; } .app-eq b:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes app-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+  .app-eq b { transform-origin: bottom; }
+}

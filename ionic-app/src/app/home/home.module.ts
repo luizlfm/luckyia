@@ -26,6 +26,7 @@ import { AuronLoginComponent } from './auron-login.component';
 import { AuronAppsComponent } from './auron-apps.component';
 import { AppsSpotifyComponent } from './apps-spotify.component';
 import { AppsYoutubeComponent } from './apps-youtube.component';
+import { MediaDockComponent } from './media-dock.component';
 import { AppsMapsComponent } from './apps-maps.component';
 import { AppsRadioComponent } from './apps-radio.component';
 
@@ -39,6 +40,6 @@ import { HomePageRoutingModule } from './home-routing.module';
     IonicModule,
     HomePageRoutingModule
   ],
-  declarations: [HomePage, LcdWiringPanelComponent, HardwareTestsComponent, RfidTestComponent, EspTestComponent, ServoTestComponent, DashboardComponent, TemperatureComponent, PcAudioComponent, RainComponent, CameraMonitorComponent, AuronAssistantComponent, AuronRouteMapComponent, AuronVoiceSettingsComponent, AuronAutomationComponent, AuronDevicesComponent, AuronConfirmComponent, AuronLearningComponent, AuronSettingsComponent, AuronAboutComponent, AuronLoginComponent, AuronAppsComponent, AppsSpotifyComponent, AppsYoutubeComponent, AppsMapsComponent, AppsRadioComponent]
+  declarations: [HomePage, LcdWiringPanelComponent, HardwareTestsComponent, RfidTestComponent, EspTestComponent, ServoTestComponent, DashboardComponent, TemperatureComponent, PcAudioComponent, RainComponent, CameraMonitorComponent, AuronAssistantComponent, AuronRouteMapComponent, AuronVoiceSettingsComponent, AuronAutomationComponent, AuronDevicesComponent, AuronConfirmComponent, AuronLearningComponent, AuronSettingsComponent, AuronAboutComponent, AuronLoginComponent, AuronAppsComponent, AppsSpotifyComponent, AppsYoutubeComponent, MediaDockComponent, AppsMapsComponent, AppsRadioComponent]
 })
 export class HomePageModule {}

@@ -12,36 +12,10 @@
 
   <div class="body">
     <!-- ---------- player ---------- -->
-    @if (current && playerUrl) {
+    @if (current) {
       <section class="watch">
-        <div class="yt-player" #playerBox [class.paused]="!ytPlaying" [class.touch]="isTouch">
-          <iframe #ytFrame [src]="playerUrl" (load)="onFrameLoad()" title="Player do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-          <!-- controles do LUCKY por cima do vídeo, no estilo do YouTube -->
-          <div class="ov">
-            <input class="ov-seek" type="range" min="0" max="1000" [value]="seekValue" [style.--p]="seekValue / 10 + '%'" [disabled]="!ytDuration" (input)="seekPreview(+$any($event.target).value)" (change)="seekCommit(+$any($event.target).value)" aria-label="Posição do vídeo" />
-            <div class="ov-row">
-              <div class="ov-left">
-                <button type="button" class="ob" (click)="togglePlay()" [attr.aria-label]="ytPlaying ? 'Pausar' : 'Tocar'" [title]="ytPlaying ? 'Pausar' : 'Tocar'"><ion-icon [name]="ytPlaying ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
-                <span class="grp">
-                  <button type="button" class="ob" (click)="playPrevious()" aria-label="Anterior" title="Anterior"><ion-icon name="play-skip-back" aria-hidden="true"></ion-icon></button>
-                  <button type="button" class="ob" (click)="playNext()" aria-label="Próximo" title="Próximo"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon></button>
-                </span>
-                <span class="grp vol-grp">
-                  <button type="button" class="ob" (click)="toggleMute()" [attr.aria-label]="ytMuted ? 'Ativar som' : 'Sem som'"><ion-icon [name]="ytMuted || ytVolume === 0 ? 'volume-mute' : ytVolume < 50 ? 'volume-low' : 'volume-high'" aria-hidden="true"></ion-icon></button>
-                  <input class="ov-vol" type="range" min="0" max="100" [value]="ytMuted ? 0 : ytVolume" [style.--p]="(ytMuted ? 0 : ytVolume) + '%'" (input)="setVolume(+$any($event.target).value)" aria-label="Volume" />
-                </span>
-                <span class="grp time">{{ timeLabel }} / {{ durationLabel }}</span>
-              </div>
-              <div class="ov-right">
-                <button type="button" class="ob" [class.on]="captions" (click)="toggleCaptions()" aria-label="Legendas" title="Legendas"><ion-icon name="text" aria-hidden="true"></ion-icon></button>
-                <button type="button" class="ob speed" (click)="cycleSpeed()" aria-label="Velocidade" title="Velocidade">{{ speed }}x</button>
-                <button type="button" class="ob" [class.on]="autoNext" (click)="toggleAutoNext()" [title]="autoNext ? 'Reprodução automática ligada' : 'Reprodução automática desligada'" aria-label="Reprodução automática"><ion-icon name="infinite" aria-hidden="true"></ion-icon></button>
-                <button type="button" class="ob" (click)="theater = !theater" [attr.aria-label]="theater ? 'Modo normal' : 'Modo cinema'" [title]="theater ? 'Modo normal' : 'Modo cinema'"><ion-icon [name]="theater ? 'contract-outline' : 'tablet-landscape-outline'" aria-hidden="true"></ion-icon></button>
-                <button type="button" class="ob" (click)="fullscreen()" aria-label="Tela cheia" title="Tela cheia"><ion-icon name="expand" aria-hidden="true"></ion-icon></button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <!-- o vídeo (player global) aparece em cima deste espaço; ao trocar de tela ele vira mini player -->
+        <div class="yt-player" #slot></div>
         <div class="watch-info">
           <div class="wi-text"><h3>{{ current.title }}</h3></div>
           <div class="wi-row">

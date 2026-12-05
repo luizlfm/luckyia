@@ -598,3 +598,33 @@ footer {
   .sidebar { width: 176px; }
 }
 @media (orientation: landscape) and (max-height: 520px) { .sidebar { width: 240px; } }
+
+/* player global no rodape: as telas encolhem para nao ficar atras dele */
+.console-shell { bottom: var(--dock-h, 0px); transition: bottom 0.2s ease; }
+/* sem o selo "Arduino online" no topo: a barra do LUCKY encosta na direita */
+@media (min-width: 761px) { .auron-host.compact { right: 22px; } }
+
+/* celular/tablet: menu lateral por cima das barras de baixo (LUCKY e player) e usuário no topo do menu */
+@media (max-width: 1024px) {
+  .sidebar { z-index: 90 !important; display: flex; flex-direction: column; }
+  .sidebar-scrim { z-index: 85 !important; }
+  .sidebar .user-box { order: -1; margin: 0 0 12px; padding: 4px 6px 14px; border-top: 0; border-bottom: 1px solid rgba(0, 167, 229, 0.25); }
+}
+
+/* botão do topo: mostrar/esconder o player */
+.player-toggle {
+  position: relative; display: inline-flex; flex: none; align-items: center; gap: 8px; height: 40px; margin-left: auto; padding: 0 14px;
+  border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 12px; background: rgba(14, 165, 233, 0.08); color: #bae6fd;
+  font: 700 0.82rem 'DM Sans', sans-serif; cursor: pointer; transition: background 0.15s, box-shadow 0.15s;
+  ion-icon { font-size: 18px; color: #38bdf8; }
+  &:hover, &.on { background: rgba(14, 165, 233, 0.18); box-shadow: 0 0 12px rgba(56, 189, 248, 0.35); }
+}
+.dt-live { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 8px #22d3ee; animation: dt-blink 1.2s infinite; }
+@keyframes dt-blink { 50% { opacity: 0.3; } }
+/* no computador a barra do LUCKY fica no topo à direita: o botão vai para a esquerda dela */
+@media (min-width: 761px) { .player-toggle { position: absolute; top: 34px; right: calc(clamp(360px, 40vw, 700px) + 40px); } }
+@media (min-width: 761px) and (max-width: 1100px) { .player-toggle span { display: none; } .player-toggle { right: calc(clamp(320px, 52vw, 560px) + 36px); } }
+@media (max-width: 760px) { .player-toggle { width: 40px; padding: 0; justify-content: center; span { display: none; } } }
+/* player escondido: botão apagado (fica claro que dá para mostrar de novo) */
+.player-toggle:not(.on) { border-style: dashed; background: transparent; color: #7891a8; box-shadow: none; ion-icon { color: #7891a8; } }
+

@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import { luckyBase } from './bridge-config';
@@ -16,7 +16,7 @@ const PLACES_KEY = 'lucky.maps.places';
   styleUrls: ['apps-maps.component.scss'],
   standalone: false,
 })
-export class AppsMapsComponent implements OnInit {
+export class AppsMapsComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
@@ -46,9 +46,26 @@ export class AppsMapsComponent implements OnInit {
   ngOnInit(): void {
     const pending = this.hub.mapQuery;
     this.hub.mapQuery = '';
-    if (pending) this.destination = pending;
+    if (pending) { this.destination = this.placeAddress(pending); this.mode = this.hub.mapMode; this.origin = this.hub.mapFrom ? this.placeAddress(this.hub.mapFrom) : ''; this.hub.mapFrom = ''; }
     this.locate(() => (pending ? this.go() : this.render()));
     this.render();
+    // voz: "Lucky, rota até o shopping" com a tela já aberta
+    this.hub.mapRoute = (to, mode, from) => {
+      this.provider = 'google';
+      this.origin = from ? this.placeAddress(from) : '';
+      this.destination = this.placeAddress(to);
+      this.mode = mode;
+      if (this.coords || this.origin) this.go(); else this.locate(() => this.go());
+    };
+  }
+
+  ngOnDestroy(): void { this.hub.mapRoute = undefined; }
+
+  /** "casa", "trabalho": usa o endereço do lugar salvo com esse nome. */
+  private placeAddress(name: string): string {
+    const n = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(minha|meu|a|o) /, '').trim();
+    const place = this.places.find((p) => p.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') === n);
+    return place?.address ?? name;
   }
 
   /** Pega a posição atual (o navegador pergunta uma vez). */

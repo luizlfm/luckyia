@@ -1,0 +1,81 @@
+<!-- Vídeo do YouTube: fica aqui (fora das telas) para não parar ao trocar de tela -->
+@if (yt.current && url) {
+  <div class="ytbox" #box [class.mini]="mini" [class.paused]="!yt.playing" [class.touch]="isTouch" [class.with-dock]="visible" [class.unstarted]="isTouch && !yt.started">
+    <iframe #frame [src]="url" (load)="yt.onFrameLoad()" title="Player do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    @if (!mini) {
+      <div class="ov-title"><strong>{{ yt.current.title }}</strong><small>{{ yt.current.channel }}</small></div>
+      <button type="button" class="big-play" (click)="yt.togglePlay()" [attr.aria-label]="yt.playing ? 'Pausar' : 'Tocar'"><ion-icon [name]="yt.playing ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+      <div class="ov">
+        <input class="ov-seek" type="range" min="0" max="1000" [value]="seekValue" [style.--p]="seekValue / 10 + '%'" [disabled]="!yt.duration" (input)="seekingTo = +$any($event.target).value" (change)="ytSeekCommit(+$any($event.target).value)" aria-label="Posição do vídeo" />
+        <div class="ov-row">
+          <div class="ov-left">
+            <button type="button" class="ob" (click)="yt.togglePlay()" [attr.aria-label]="yt.playing ? 'Pausar' : 'Tocar'"><ion-icon [name]="yt.playing ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="ob" (click)="yt.previous()" aria-label="Anterior" title="Anterior"><ion-icon name="play-skip-back" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="ob" (click)="yt.next()" aria-label="Próximo" title="Próximo"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon></button>
+            <span class="vol-grp">
+              <button type="button" class="ob" (click)="yt.toggleMute()" [attr.aria-label]="yt.muted ? 'Ativar som' : 'Sem som'"><ion-icon [name]="yt.muted || yt.volume === 0 ? 'volume-mute' : yt.volume < 50 ? 'volume-low' : 'volume-high'" aria-hidden="true"></ion-icon></button>
+              <input class="ov-vol" type="range" min="0" max="100" [value]="yt.muted ? 0 : yt.volume" [style.--p]="(yt.muted ? 0 : yt.volume) + '%'" (input)="yt.setVolume(+$any($event.target).value)" aria-label="Volume" />
+            </span>
+            <span class="time">{{ timeLabel }} / {{ durationLabel }}</span>
+          </div>
+          <div class="ov-right">
+            <button type="button" class="ob" [class.on]="yt.captions" (click)="yt.toggleCaptions()" aria-label="Legendas" title="Legendas"><ion-icon name="text" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="ob speed" (click)="yt.cycleSpeed()" aria-label="Velocidade" title="Velocidade">{{ yt.speed }}x</button>
+            <button type="button" class="ob" [class.on]="yt.autoNext" (click)="yt.toggleAutoNext()" [title]="yt.autoNext ? 'Reprodução automática ligada' : 'Reprodução automática desligada'" aria-label="Reprodução automática"><ion-icon name="infinite" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="ob" (click)="yt.theater = !yt.theater; hub.tick(true)" [attr.aria-label]="yt.theater ? 'Modo normal' : 'Modo cinema'" [title]="yt.theater ? 'Modo normal' : 'Modo cinema'"><ion-icon [name]="yt.theater ? 'contract-outline' : 'tablet-landscape-outline'" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="ob" (click)="yt.fullscreen()" aria-label="Tela cheia" title="Tela cheia"><ion-icon name="expand" aria-hidden="true"></ion-icon></button>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <!-- mini player (outras telas) -->
+      <div class="mini-ov">
+        <button type="button" class="mo" (click)="expandVideo()" aria-label="Abrir no YouTube" title="Abrir no YouTube"><ion-icon name="expand" aria-hidden="true"></ion-icon></button>
+        <button type="button" class="mo mid" (click)="yt.togglePlay()" [attr.aria-label]="yt.playing ? 'Pausar' : 'Tocar'"><ion-icon [name]="yt.playing ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+        <button type="button" class="mo" (click)="yt.close()" aria-label="Fechar vídeo" title="Fechar"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+      </div>
+    }
+  </div>
+}
+
+<!-- Rodapé "tocando agora" -->
+@if (visible) {
+  <div class="dock" role="region" aria-label="Tocando agora">
+    @if (hasProgress) {
+      <input class="d-seek" type="range" min="0" max="1000" [value]="progress" [style.--p]="progress / 10 + '%'" (input)="seekingTo = +$any($event.target).value" (change)="seekCommit(+$any($event.target).value)" aria-label="Posição" />
+    }
+    <button type="button" class="now" (click)="openSource()" [title]="'Abrir ' + sourceLabel">
+      <span class="cover">
+        @if (image) { <img [src]="image" alt="" /> } @else { <ion-icon name="radio" aria-hidden="true"></ion-icon> }
+      </span>
+      <span class="txt">
+        <strong>{{ title }}</strong>
+        <small>
+          @if (sourceIcon) { <img [src]="sourceIcon" alt="" /> } @else { <ion-icon name="radio" aria-hidden="true"></ion-icon> }
+          {{ subtitle }}
+        </small>
+      </span>
+      <span class="eq" [class.on]="playing" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+
+    <div class="ctl">
+      <button type="button" class="cb sm" [class.on]="shuffleOn" [disabled]="source !== 'spotify'" (click)="toggleShuffle()" aria-label="Aleatório" title="Aleatório"><ion-icon name="shuffle" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="cb" [disabled]="source === 'radio'" (click)="previous()" aria-label="Anterior" title="Anterior"><ion-icon name="play-skip-back" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="cb main" (click)="togglePlay()" [attr.aria-label]="playing ? 'Pausar' : 'Tocar'"><ion-icon [name]="playing ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="cb" [disabled]="source === 'radio'" (click)="next()" aria-label="Próximo" title="Próximo"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="cb sm" [class.on]="repeatOn" [disabled]="source === 'radio'" (click)="toggleRepeat()" [attr.aria-label]="source === 'youtube' ? 'Reprodução automática' : 'Repetir'" [title]="source === 'youtube' ? 'Reprodução automática' : 'Repetir'"><ion-icon name="repeat" aria-hidden="true"></ion-icon></button>
+    </div>
+
+    <div class="right">
+      <button type="button" class="cb sm" (click)="toggleMute()" aria-label="Volume"><ion-icon [name]="volume === 0 ? 'volume-mute' : volume < 50 ? 'volume-low' : 'volume-high'" aria-hidden="true"></ion-icon></button>
+      <input class="d-vol" type="range" min="0" max="100" [value]="volume" [style.--p]="volume + '%'" (input)="setVolume(+$any($event.target).value)" aria-label="Volume" />
+      @if (source === 'youtube') {
+        <button type="button" class="pill" (click)="yt.fullscreen()"><ion-icon name="expand" aria-hidden="true"></ion-icon><span>Tela Cheia</span></button>
+      } @else {
+        <button type="button" class="pill" (click)="openSource()"><ion-icon name="open-outline" aria-hidden="true"></ion-icon><span>Abrir</span></button>
+      }
+      <button type="button" class="cb sm hide" (click)="hub.toggleDock()" aria-label="Esconder o player" title="Esconder o player (mostre de novo pelo botão do topo)"><ion-icon name="chevron-down" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="cb sm x" (click)="stop()" aria-label="Parar e fechar" title="Parar e fechar"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+    </div>
+  </div>
+}
