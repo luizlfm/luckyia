@@ -255,7 +255,9 @@ async function route(request, env, ctx) {
       const prompt = `Conversa com o LUCKY.${vocab ? ` ${vocab}.` : ''}`.slice(0, 600);
       const input = shortAnswer
         ? { audio: btoa(bin), language: 'pt', task: 'transcribe' }
-        : { audio: btoa(bin), language: 'pt', task: 'transcribe', vad_filter: true, initial_prompt: prompt };
+        // sem initial_prompt: com barulho ele "inventava" pedidos usando os nomes da lista
+        : { audio: btoa(bin), language: 'pt', task: 'transcribe', vad_filter: true };
+      void prompt;
       let result;
       try { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', input); }
       catch { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: input.audio, language: 'pt', task: 'transcribe' }); }

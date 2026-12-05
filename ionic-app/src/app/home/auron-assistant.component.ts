@@ -394,10 +394,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
 
   // ---------- Voz ----------
   /** Ouvir pelo servidor do LUCKY (grava e transcreve na nuvem) — usado quando o reconhecimento do navegador não funciona. */
-  cloudStt = CLOUD && typeof window !== 'undefined' && 'MediaRecorder' in window && (
-    !('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
-    || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-    || (() => { try { return localStorage.getItem('lucky.stt') === 'cloud'; } catch { return false; } })());
+  // Online: sempre pelo servidor (o reconhecimento do Chrome falha em algumas redes e entende pior).
+  cloudStt = CLOUD && typeof window !== 'undefined' && 'MediaRecorder' in window;
   readonly speechSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window || (CLOUD && 'MediaRecorder' in window));
   readonly secureContext = typeof window !== 'undefined' && window.isSecureContext;
   speakReplies = true;
@@ -2447,6 +2445,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private listenForAnswer(): void {
     this.expectAnswer = false;
     if (!this.listening || !this.wakeMode || !this.isVoiceOwner) return;
+    // Sempre ouvindo pelo servidor: só age com "Lucky" (ou tocando no microfone).
+    if (this.cloudStt) {
+      this.bubble = 'Responda dizendo “Lucky, sim” ou toque no microfone.';
+      this.changeDetector.detectChanges();
+      return;
+    }
     // Pequena pausa para o microfone não pegar o fim da própria fala.
     setTimeout(() => this.zone.run(() => {
       if (this.mood === 'speaking' || this.mood === 'thinking' || !this.listening) return;
@@ -2653,8 +2657,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     }
     if (this.cloudStt) {
       if (continuous) {
-        this.bubble = 'Toque no microfone e fale o seu pedido.';
-        this.changeDetector.detectChanges();
+        void this.startCloudWake();
       } else {
         void this.recordOnce();
       }
@@ -2827,6 +2830,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   }
 
   stopListening(): void {
+    this.wakeLoop++; // encerra o "sempre ouvindo" pelo servidor
+    this.nameHeardUntil = 0;
     const recorder = this.recorder;
     this.recorder = undefined;
     if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch { /* já parado */ } }
@@ -2926,6 +2931,149 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     }
   }
 
+  // ---------- "Sempre ouvindo" pelo servidor (sem o reconhecimento do Chrome) ----------
+  // Microfone aberto; quando detecta fala, manda só aquele trecho para transcrever.
+  // Age se a frase começa com "Lucky" (ou se o LUCKY acabou de perguntar algo).
+  private wakeLoop = 0;
+  private wakeSending = false;
+  private nameHeardUntil = 0;
+
+  private async startCloudWake(): Promise<void> {
+    const loop = ++this.wakeLoop;
+    cancelAnimationFrame(this.meterFrame);
+    this.audioStream?.getTracks().forEach((track) => track.stop());
+    void this.audioContext?.close().catch(() => undefined);
+    this.audioStream = undefined;
+    this.audioContext = undefined;
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    } catch {
+      this.bubble = 'Toque no microfone uma vez para liberar a ativação por voz. Depois é só dizer “Lucky”.';
+      this.changeDetector.detectChanges();
+      return;
+    }
+    if (loop !== this.wakeLoop) { stream.getTracks().forEach((t) => t.stop()); return; }
+    this.audioStream = stream;
+    this.micLabel = stream.getAudioTracks()[0]?.label.replace(/\s*\(.*?:.*?\)\s*$/, '') || 'Microfone padrão';
+    this.listening = true;
+    this.wakeArmed = false;
+    this.voiceProblem = '';
+    if (this.mood === 'listening') this.mood = 'idle';
+    this.bubble = 'Estou ouvindo. É só dizer “Lucky” e o seu pedido.';
+    this.changeDetector.detectChanges();
+
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((kind) => MediaRecorder.isTypeSupported?.(kind)) || '';
+    const context = new AudioContext();
+    this.audioContext = context;
+    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    context.createMediaStreamSource(stream).connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+
+    // O gravador fica sempre rodando (assim o começo do "Lucky" não se perde) e é renovado no silêncio.
+    let recorder: MediaRecorder | null = null;
+    let chunks: Blob[] = [];
+    let segStart = 0;
+    const startRec = () => {
+      chunks = [];
+      const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.start(250);
+      recorder = rec;
+      segStart = performance.now();
+    };
+    const stopRec = (keep: boolean, voiceMs: number) => {
+      const rec = recorder;
+      recorder = null;
+      if (!rec || rec.state === 'inactive') return;
+      const mine = chunks;
+      rec.onstop = keep ? () => this.zone.run(() => void this.sendWakeSegment(new Blob(mine, { type: rec.mimeType || type || 'audio/webm' }), voiceMs, loop)) : null;
+      try { rec.stop(); } catch { /* já parado */ }
+    };
+
+    let floor = -1;
+    let heardAt = 0;
+    let lastLoud = 0;
+    let voiceMs = 0;
+    let lastTick = performance.now();
+    const tick = () => {
+      if (loop !== this.wakeLoop || this.audioStream !== stream) { stopRec(false, 0); return; }
+      analyser.getByteTimeDomainData(data);
+      let peak = 0;
+      for (const value of data) peak = Math.max(peak, Math.abs(value - 128));
+      const level = peak / 128;
+      const now = performance.now();
+      floor = Math.min(0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * 0.002);
+      const voiceLevel = Math.max(0.08, floor * 1.6 + 0.03);
+      this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
+      // Enquanto o LUCKY fala/pensa ou manda um trecho: não grava (senão ouve a própria voz).
+      const busy = this.mood === 'speaking' || this.mood === 'thinking' || this.wakeSending || !!this.recorder;
+      if (busy) {
+        if (recorder) stopRec(false, 0);
+        heardAt = 0; voiceMs = 0;
+      } else {
+        if (!recorder) startRec();
+        if (level > voiceLevel) { lastLoud = now; heardAt ||= now; voiceMs += now - lastTick; }
+        const tail = now - heardAt > 2500 ? 900 : 750;
+        if (heardAt && (now - lastLoud > tail || now - heardAt > 10000)) {
+          // fim da fala: manda o trecho
+          stopRec(true, voiceMs);
+          heardAt = 0; voiceMs = 0;
+        } else if (!heardAt && now - segStart > 4000) {
+          // só silêncio: renova o gravador
+          stopRec(false, 0);
+        }
+      }
+      lastTick = now;
+      this.meterFrame = requestAnimationFrame(tick);
+      if (Math.round(now / 100) % 2 === 0) this.changeDetector.detectChanges();
+    };
+    this.meterFrame = requestAnimationFrame(tick);
+  }
+
+  private async sendWakeSegment(audio: Blob, voiceMs: number, loop: number): Promise<void> {
+    if (loop !== this.wakeLoop) return;
+    // Só age com "Lucky". Exceção: você disse só "Lucky" há pouco → a próxima frase é o pedido.
+    const answering = Date.now() < this.nameHeardUntil;
+    if (audio.size < 2000 || voiceMs < (answering ? 120 : 300)) return;
+    this.wakeSending = true;
+    try {
+      const token = sessionToken();
+      const response = await fetch(`${luckyBase()}/stt${answering ? '?short=1' : ''}`, {
+        method: 'POST',
+        headers: { 'Content-Type': audio.type.split(';')[0], ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: audio,
+      });
+      const heard = String(((await response.json().catch(() => ({}))) as { text?: string }).text || '').trim();
+      if (loop !== this.wakeLoop || !heard) return;
+      // "Lucky" tem que ser a primeira palavra (ou depois de "ei/oi"): nada de adivinhar
+      const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
+      const match = lead && WAKE_WORD.test(lead[1]) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
+      if (match) {
+        const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
+        if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) { this.nameHeardUntil = Date.now() + 8000; this.armWake(); return; }
+        this.nameHeardUntil = 0;
+        this.wakeArmed = false;
+        clearTimeout(this.wakeTimer);
+        this.send(rest);
+        return;
+      }
+      if (answering) {
+        this.nameHeardUntil = 0;
+        this.wakeArmed = false;
+        clearTimeout(this.wakeTimer);
+        this.send(heard);
+      }
+      // sem "Lucky": era conversa da casa, ignora
+    } catch { /* sem internet: tenta no próximo trecho */ }
+    finally {
+      this.wakeSending = false;
+      this.changeDetector.detectChanges();
+    }
+  }
+
   /** Quanto tempo de voz de verdade a gravação teve (silêncio/barulho curto não vira pedido). */
   private recordVoiceMs = 0;
   /** Quando o LUCKY fez a última pergunta (sim/não…): até 2 min depois, resposta curta vale. */
@@ -2947,6 +3095,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     if (audio.size < 2000 || this.recordVoiceMs < (answering ? 120 : 450)) {
       this.bubble = 'Não ouvi nada. Toque no microfone e fale.';
       this.changeDetector.detectChanges();
+      this.resumeWake();
       return;
     }
     this.mood = 'thinking';
@@ -2967,12 +3116,20 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       } else {
         this.send(text);
       }
-      if (this.wakeMode && !this.cloudStt && !this.recognition) setTimeout(() => this.zone.run(() => { if (this.wakeMode && !this.recognition && !this.recorder) void this.startListening(true); }), 600);
     } catch {
       if (this.mood === 'thinking') this.mood = 'idle';
       this.bubble = 'Não consegui falar com o servidor. Confira a internet e tente de novo.';
     }
+    this.resumeWake();
     this.changeDetector.detectChanges();
+  }
+
+  /** Depois de um pedido pelo botão: volta ao "sempre ouvindo", se estiver ligado. */
+  private resumeWake(): void {
+    if (!this.wakeMode || !this.isVoiceOwner) return;
+    setTimeout(() => this.zone.run(() => {
+      if (this.wakeMode && !this.recognition && !this.recorder && !(this.cloudStt && this.listening)) void this.startListening(true);
+    }), 600);
   }
 
   /** Onda sonora real do microfone (Web Audio) enquanto escuta. */
