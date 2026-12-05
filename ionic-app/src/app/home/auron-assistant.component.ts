@@ -1881,25 +1881,25 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         const strictQuestion = looksLikeQuestion(intent.text);
         // Pedidos de opinião/sugestão ("tem alguma sugestão para comer hoje"): pergunta para a IA, não aula de botão.
         const chatQuestion = !strictQuestion && /^(tem |tens |voce |qual |quais |como |quando |onde |por que |porque |quem |quanto|o que |me (da|de|diga|indica|indique|sugere|sugira|conta|fala|recomenda) |sugest|alguma (sugest|dica|ideia)|existe |ha |sabe |pode me |dica)/.test(`${normalize(this.cleanPhrase(intent.text))} `);
-        if (chatQuestion) {
-          const learnedFirst = await this.askKnowledge(intent.text, false);
+        if (chatQuestion || strictQuestion) {
+          // Tudo ao mesmo tempo (mais rápido): o que ele aprendeu, a IA e, para cotação/tempo, a internet.
+          const live = /cota[cç][aã]o|d[oó]lar|euro|bitcoin|chuv|tempo|temperatura|previs[aã]o|frio|calor/i.test(intent.text);
+          const [learnedFirst, smart, web] = await Promise.all([
+            this.askKnowledge(intent.text, false),
+            this.askLocalAi(intent.text),
+            live ? this.askKnowledge(intent.text, true) : Promise.resolve(null),
+          ]);
           if (learnedFirst.source) return learnedFirst;
-          const smart = await this.askLocalAi(intent.text);
+          if (web?.source && /AwesomeAPI|Open-Meteo/.test(web.source)) return web;
           if (smart && smart.tipo !== 'acao') return smart.reply;
-          const web = await this.askKnowledge(intent.text, true);
-          return web.source ? web : { text: 'Ainda não sei responder isso.', details: 'Com a IA local instalada eu converso e dou sugestões. Ou me ensine: “aprenda que …”.' };
-        }
-        if (strictQuestion) {
-          const found = await this.askKnowledge(intent.text, true);
-          if (found.source) return found;
-          const smart = await this.askLocalAi(intent.text);
-          return smart && smart.tipo !== 'acao' ? smart.reply : found;
+          if (web?.source) return web;
+          const fallback = await this.askKnowledge(intent.text, true);
+          return fallback.source ? fallback : { text: 'Ainda não sei responder isso.', details: 'Me ensine: “aprenda que …”.' };
         }
         {
-          const learned = await this.askKnowledge(intent.text, false);
+          // IA e o que ele aprendeu ao mesmo tempo. Pedido de ação → ofereço aprender.
+          const [learned, smart] = await Promise.all([this.askKnowledge(intent.text, false), this.askLocalAi(intent.text)]);
           if (learned.source) return learned;
-          // IA local (Ollama): conversa livre e aprende fatos sozinha. Pedido de ação → ofereço aprender.
-          const smart = await this.askLocalAi(intent.text);
           if (smart && smart.tipo !== 'acao') return smart.reply;
           // Pedido que eu não conheço: ofereço aprender (pergunto a tela e o botão).
           const phrase = this.cleanPhrase(intent.text);
@@ -1924,7 +1924,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.mood = 'thinking';
     this.changeDetector.detectChanges();
     try {
-      const answer = await firstValueFrom(this.http.post<{ text: string | null; tipo?: 'acao' | 'conversa'; learned?: string[] }>(`${this.cameraUrl}/llm/ask`, { text }, { timeout: 65000 } as object));
+      const answer = await firstValueFrom(this.http.post<{ text: string | null; tipo?: 'acao' | 'conversa'; learned?: string[] }>(`${this.cameraUrl}/llm/ask`, { text }, { timeout: 15000 } as object));
       if (!answer?.text) return null;
       const learned = answer.learned?.length ? `Anotei: ${answer.learned.join('; ')}. Veja em IA › Fatos.` : undefined;
       return { tipo: answer.tipo === 'acao' ? 'acao' : 'conversa', reply: { text: answer.text, details: learned, source: 'IA local', ok: true } };
@@ -2892,6 +2892,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const started = performance.now();
       let heardAt = 0;
       let lastLoud = 0;
+      let lastTick = started;
+      let floor = -1;
+      this.recordVoiceMs = 0;
       const tick = () => {
         if (this.recorder !== recorder) return;
         analyser.getByteTimeDomainData(data);
@@ -2899,9 +2902,13 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         for (const value of data) peak = Math.max(peak, Math.abs(value - 128));
         const level = peak / 128;
         const now = performance.now();
-        if (level > 0.09) { lastLoud = now; heardAt ||= now; }
+        // ruído de fundo (ventilador, TV): acompanha o nível mais baixo para não confundir com fala
+        floor = floor < 0 ? level : level < floor ? level : floor + (level - floor) * 0.01;
+        const voiceLevel = Math.max(0.09, floor * 1.8 + 0.04);
+        if (level > voiceLevel) { lastLoud = now; heardAt ||= now; this.recordVoiceMs += now - lastTick; }
+        lastTick = now;
         this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
-        if ((heardAt && now - lastLoud > 1400) || (!heardAt && now - started > 8000) || now - started > 15000) {
+        if ((heardAt && now - lastLoud > 850) || (!heardAt && now - started > 6000) || now - started > 10000) {
           this.finishRecording();
           return;
         }
@@ -2910,9 +2917,13 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       };
       this.meterFrame = requestAnimationFrame(tick);
     } catch {
+      this.recordVoiceMs = 1000; // sem medidor: não dá para saber, deixa o servidor decidir
       setTimeout(() => { if (this.recorder === recorder) this.finishRecording(); }, 7000);
     }
   }
+
+  /** Quanto tempo de voz de verdade a gravação teve (silêncio/barulho curto não vira pedido). */
+  private recordVoiceMs = 0;
 
   private finishRecording(): void {
     const recorder = this.recorder;
@@ -2925,7 +2936,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     const audio = new Blob(this.recordChunks, { type });
     this.recordChunks = [];
     this.stopListening();
-    if (audio.size < 3000) {
+    if (audio.size < 3000 || this.recordVoiceMs < 450) {
       this.bubble = 'Não ouvi nada. Toque no microfone e fale.';
       this.changeDetector.detectChanges();
       return;

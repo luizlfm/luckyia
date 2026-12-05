@@ -249,7 +249,13 @@ async function route(request, env, ctx) {
       const result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(bin), language: 'pt', task: 'transcribe' });
       let text = String(result?.text || '').trim();
       // o Whisper "inventa" estas frases quando só há silêncio
-      if (/amara\.org|legendas? (pela|por)|obrigad[oa] por assistir|inscreva-se/i.test(text) || !/[a-zà-ú0-9]/i.test(text)) text = '';
+      if (/amara\.org|legendas? (pela|por)|obrigad[oa] por assistir|inscreva-se|se inscreva|deixe seu like|ative o sininho/i.test(text) || !/[a-zà-ú0-9]/i.test(text)) text = '';
+      // frases curtinhas que ele "ouve" no silêncio ou num barulho
+      const bare = text.toLowerCase().replace(/[^a-zà-ú ]/g, '').trim();
+      if (/^(obrigad[oa]|muito obrigad[oa]|tchau|tchau tchau|valeu|ok|okay|tá|ta|e aí|eai|oi|ah|é|hum|hmm|sim|não|nao|música|aplausos|risos|silêncio|thank you|thanks|bye|you)$/.test(bare)) text = '';
+      // todos os trechos com cara de "sem fala"
+      const segments = Array.isArray(result?.segments) ? result.segments : [];
+      if (segments.length && segments.every((s) => Number(s?.no_speech_prob) > 0.6)) text = '';
       return json(200, { ok: true, text });
     }
 
