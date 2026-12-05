@@ -63,12 +63,18 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
     this.timers.push(setInterval(() => { if (this.status?.playing?.isPlaying && this.seeking === null) this.cd.detectChanges(); }, 1000));
     this.timers.push(setInterval(() => { if (!document.hidden && this.status?.connected) void this.loadQueue(); }, 12000));
     this.sub = this.hub.changed$.subscribe(() => this.cd.detectChanges());
+    window.addEventListener('focus', this.onFocus);
   }
+
+  /** Voltou para o LUCKY (ex.: depois do login na janelinha): confere a conexão na hora. */
+  private readonly onFocus = () => { if (!this.status?.connected) void this.refresh(true); };
 
   ngOnDestroy(): void {
     this.timers.forEach(clearInterval);
     clearTimeout(this.volumeTimer);
     this.sub?.unsubscribe();
+    this.popupCleanup?.();
+    window.removeEventListener('focus', this.onFocus);
   }
 
   // ---------- dados ----------
@@ -197,12 +203,58 @@ export class AppsSpotifyComponent implements OnInit, OnDestroy {
     await this.run('setup', () => firstValueFrom(this.http.post(`${luckyBase()}/spotify/setup`, { clientId: this.clientId.trim() })), 'Client ID salvo. Agora toque em Conectar.');
   }
 
+  /**
+   * Login do Spotify numa janelinha por cima do LUCKY (o Spotify não deixa abrir dentro de iframe).
+   * O app nunca sai da tela: a janela fecha sozinha e o LUCKY atualiza.
+   */
   async connect(): Promise<void> {
     this.busy = 'connect';
+    this.error = '';
+    // abre já no clique (senão o navegador bloqueia a janela)
+    const popup = this.openPopup('about:blank', 'lucky-spotify-login');
     try {
       const { url } = await firstValueFrom(this.http.get<{ url: string }>(`${luckyBase()}/spotify/login`));
-      window.location.href = url;
-    } catch (error) { this.error = this.msg(error); this.busy = ''; this.cd.detectChanges(); }
+      if (!popup) { window.location.href = url; return; } // janela bloqueada: usa o jeito antigo
+      popup.location.href = url;
+      this.waitPopup(popup);
+    } catch (error) {
+      popup?.close();
+      this.error = this.msg(error);
+      this.busy = '';
+      this.cd.detectChanges();
+    }
+  }
+
+  /** Abre páginas do Spotify (login e painel de desenvolvedor) numa janela por cima do app. */
+  openPopup(url: string, name = 'lucky-spotify'): Window | null {
+    const w = Math.min(520, window.screen.availWidth);
+    const h = Math.min(760, window.screen.availHeight);
+    const left = Math.max(0, (window.screen.availWidth - w) / 2);
+    const top = Math.max(0, (window.screen.availHeight - h) / 2);
+    return window.open(url, name, `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+  }
+
+  openDashboard(event: Event): void {
+    if (this.openPopup('https://developer.spotify.com/dashboard', 'lucky-spotify-dev')) event.preventDefault();
+  }
+
+  private popupCleanup?: () => void;
+
+  private waitPopup(popup: Window): void {
+    this.popupCleanup?.();
+    const finish = (ok?: boolean) => {
+      this.popupCleanup?.();
+      this.busy = '';
+      if (ok) this.notice = 'Spotify conectado!';
+      void this.refresh();
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.source === popup && (e.data as { type?: string })?.type === 'lucky-spotify') finish(!!(e.data as { ok?: boolean }).ok);
+    };
+    const timer = setInterval(() => { if (popup.closed) finish(); }, 700);
+    window.addEventListener('message', onMessage);
+    this.popupCleanup = () => { clearInterval(timer); window.removeEventListener('message', onMessage); this.popupCleanup = undefined; };
+    this.cd.detectChanges();
   }
 
   async disconnect(): Promise<void> {

@@ -10,7 +10,7 @@
       <div class="setup-head"><span class="logo"><img src="https://cdn.simpleicons.org/spotify/1db954" alt="" /></span><div><h3>Conectar o Spotify</h3><p>Uma vez só. Depois é só pedir: “Lucky, toca …”.</p></div></div>
       @if (auth.isAdmin) {
         <ol>
-          <li>Entre em <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> com sua conta e toque em <b>Create app</b>.</li>
+          <li>Entre em <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener" (click)="openDashboard($event)">developer.spotify.com/dashboard</a> com sua conta e toque em <b>Create app</b>.</li>
           <li>Nome: <b>LUCKY</b>. Em <b>Redirect URIs</b>, cole:
             <span class="copy"><code>{{ redirectUri }}</code><button type="button" (click)="copyRedirect()" aria-label="Copiar"><ion-icon name="copy-outline" aria-hidden="true"></ion-icon></button></span></li>
           <li>Marque <b>Web API</b> e <b>Web Playback SDK</b>, aceite os termos e salve.</li>
@@ -27,9 +27,13 @@
     <div class="setup center">
       <span class="logo big"><img src="https://cdn.simpleicons.org/spotify/1db954" alt="" /></span>
       <h3>Falta entrar na sua conta</h3>
-      <p>Você será levado ao Spotify para autorizar o LUCKY e volta sozinho.</p>
+      <p>Abre uma janelinha do Spotify por cima do LUCKY. Entre, autorize e ela fecha sozinha — você não sai do app.</p>
       @if (auth.isAdmin) {
-        <button type="button" class="btn green lg" [disabled]="busy === 'connect'" (click)="connect()"><ion-icon name="log-in-outline" aria-hidden="true"></ion-icon>Conectar Spotify</button>
+        @if (busy === 'connect') {
+          <p class="msg"><ion-icon name="hourglass-outline" aria-hidden="true"></ion-icon><span>Aguardando o login na janela do Spotify…</span><button type="button" class="btn sm green" (click)="connect()">Abrir de novo</button></p>
+        } @else {
+          <button type="button" class="btn green lg" (click)="connect()"><ion-icon name="log-in-outline" aria-hidden="true"></ion-icon>Conectar Spotify</button>
+        }
         <button type="button" class="link" (click)="disconnect()">Trocar Client ID</button>
       } @else { <p class="hint">Peça ao administrador para conectar.</p> }
     </div>
