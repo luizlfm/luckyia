@@ -34,6 +34,25 @@ export class MediaDockComponent implements OnInit, OnDestroy {
   readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
   /** Vídeo fora da tela do YouTube: mini player no canto. */
   mini = true;
+  /** Mini vídeo escondido: o som continua (fica guardado). */
+  videoHidden = localStorage.getItem('lucky.video.hidden') === '1';
+  /** Celular: botões do mini vídeo visíveis (some sozinho depois de 3 s). */
+  ovShown = false;
+  private ovTimer?: ReturnType<typeof setTimeout>;
+
+  setVideoHidden(hidden: boolean): void {
+    this.videoHidden = hidden;
+    try { localStorage.setItem('lucky.video.hidden', hidden ? '1' : '0'); } catch { /* sem armazenamento */ }
+    this.ovShown = false;
+    this.cd.detectChanges();
+  }
+
+  showOverlay(): void {
+    this.ovShown = true;
+    clearTimeout(this.ovTimer);
+    this.ovTimer = setTimeout(() => { this.ovShown = false; this.cd.detectChanges(); }, 3000);
+    this.cd.detectChanges();
+  }
   url: SafeResourceUrl | null = null;
   private urlFor = '';
   seekingTo: number | null = null;

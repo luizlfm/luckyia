@@ -1,6 +1,6 @@
 <!-- Vídeo do YouTube: fica aqui (fora das telas) para não parar ao trocar de tela -->
 @if (yt.current && url) {
-  <div class="ytbox" #box [class.mini]="mini" [class.paused]="!yt.playing" [class.touch]="isTouch" [class.with-dock]="visible" [class.unstarted]="isTouch && !yt.started">
+  <div class="ytbox" #box [class.mini]="mini" [class.paused]="!yt.playing" [class.touch]="isTouch" [class.with-dock]="visible" [class.unstarted]="isTouch && !yt.started" [class.vhide]="mini && videoHidden" [class.ovon]="ovShown">
     <iframe #frame [src]="url" (load)="yt.onFrameLoad()" title="Player do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
     @if (!mini) {
       <div class="ov-title"><strong>{{ yt.current.title }}</strong><small>{{ yt.current.channel }}</small></div>
@@ -29,10 +29,12 @@
       </div>
     } @else {
       <!-- mini player (outras telas) -->
+      <!-- celular: o 1º toque só mostra os botões (antes um toque já fechava o vídeo e parava a música) -->
+      @if (isTouch && !ovShown) { <button type="button" class="mini-tap" (click)="showOverlay()" aria-label="Mostrar controles do vídeo"></button> }
       <div class="mini-ov">
         <button type="button" class="mo" (click)="expandVideo()" aria-label="Abrir no YouTube" title="Abrir no YouTube"><ion-icon name="expand" aria-hidden="true"></ion-icon></button>
-        <button type="button" class="mo mid" (click)="yt.togglePlay()" [attr.aria-label]="yt.playing ? 'Pausar' : 'Tocar'"><ion-icon [name]="yt.playing ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
-        <button type="button" class="mo" (click)="yt.close()" aria-label="Fechar vídeo" title="Fechar"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+        <button type="button" class="mo mid" (click)="yt.togglePlay(); showOverlay()" [attr.aria-label]="yt.playing ? 'Pausar' : 'Tocar'"><ion-icon [name]="yt.playing ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+        <button type="button" class="mo" (click)="setVideoHidden(true)" aria-label="Ocultar vídeo (continua tocando)" title="Ocultar vídeo (continua tocando)"><ion-icon name="eye-off" aria-hidden="true"></ion-icon></button>
       </div>
     }
   </div>
@@ -69,6 +71,9 @@
     <div class="right">
       <button type="button" class="cb sm" (click)="toggleMute()" aria-label="Volume"><ion-icon [name]="volume === 0 ? 'volume-mute' : volume < 50 ? 'volume-low' : 'volume-high'" aria-hidden="true"></ion-icon></button>
       <input class="d-vol" type="range" min="0" max="100" [value]="volume" [style.--p]="volume + '%'" (input)="setVolume(+$any($event.target).value)" aria-label="Volume" />
+      @if (source === 'youtube' && mini) {
+        <button type="button" class="cb sm vid"  [class.on]="!videoHidden" (click)="setVideoHidden(!videoHidden)" [attr.aria-label]="videoHidden ? 'Mostrar vídeo' : 'Ocultar vídeo (continua tocando)'" [title]="videoHidden ? 'Mostrar vídeo' : 'Ocultar vídeo (continua tocando)'"><ion-icon [name]="videoHidden ? 'videocam-off' : 'videocam'" aria-hidden="true"></ion-icon></button>
+      }
       @if (source === 'youtube') {
         <button type="button" class="pill" (click)="yt.fullscreen()"><ion-icon name="expand" aria-hidden="true"></ion-icon><span>Tela Cheia</span></button>
       } @else {

@@ -124,3 +124,14 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
   .mo.mid { width: 40px; height: 40px; font-size: 20px; }
   .mini-ov { gap: 10px; }
 }
+
+/* mini vídeo oculto: continua tocando (só some da tela) */
+.ytbox.mini.vhide { opacity: 0; pointer-events: none; transform: translateX(140%); }
+/* celular: o 1º toque no mini vídeo só mostra os botões */
+.mini-tap { position: absolute; inset: 0; z-index: 2; border: 0; background: transparent; }
+.ytbox.mini.touch .mini-ov { opacity: 0; pointer-events: none; }
+.ytbox.mini.touch.ovon .mini-ov, .ytbox.mini.touch.paused .mini-ov { opacity: 1; pointer-events: auto; }
+.ytbox.mini.touch.paused .mini-tap { display: none; }
+@media (max-width: 760px) {
+  .right .cb.vid { display: grid; width: 26px; height: 26px; font-size: 14px; background: #0b1a2c; border: 1px solid rgba(56, 189, 248, 0.5); }
+}
