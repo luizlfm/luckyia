@@ -272,7 +272,7 @@ async function route(request, env, ctx) {
       } else if (/^(obrigad[oa]|muito obrigad[oa]|tchau|tchau tchau|valeu|ok|okay|tá|ta|e aí|eai|oi|ah|é|hum|hmm|sim|não|nao|música|aplausos|risos|silêncio|thank you|thanks|bye|you)$/.test(bare)) text = '';
       // todos os trechos com cara de "sem fala"
       const segments = Array.isArray(result?.segments) ? result.segments : [];
-      if (!shortAnswer && segments.length && segments.every((s) => Number(s?.no_speech_prob) > 0.6)) text = '';
+      if (segments.length && segments.every((s) => Number(s?.no_speech_prob) > (shortAnswer ? 0.8 : 0.6))) text = '';
       // repetiu o vocabulário que mandamos (acontece no silêncio)
       const low = text.toLowerCase();
       if (/conversa com o lucky/i.test(text) || [...names].filter((n) => low.includes(n.toLowerCase())).length >= 3) text = '';

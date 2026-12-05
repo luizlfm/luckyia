@@ -177,7 +177,7 @@ export function interpret(raw: string): Intent {
 
   // Respostas a uma pergunta de confirmação ("sim", "pode", "não"…).
   if (/^(sim|s|claro|confirmo|confirma|confirmado|pode|pode sim|ok|okay|isso|positivo|manda|vai|faz|pode fazer|com certeza|abre|abrir|abra)( (salvar|salva|excluir|exclui|pode|vou ensinar|por favor|confirmo|faz|faca|abrir|abre|abra|a camera))?$/.test(text)) return { type: 'confirm', yes: true };
-  if (/^(nao|n|negativo|cancela|cancelar|deixa|deixa pra la|esquece|melhor nao|para)$/.test(text)) return { type: 'confirm', yes: false };
+  if (/^(nao|n|negativo|cancela|cancelar|deixa|deixa pra la|esquece|melhor nao|para|agora nao|hoje nao|nao obrigado|nao precisa|nao quero|nao nao|nao nao nao|nem|nada)( (obrigado|obrigada|precisa|quero|agora|nao))*$/.test(text)) return { type: 'confirm', yes: false };
 
   // Preferências ditas de forma natural (também "aprenda a…", "lembre de…")
   {
