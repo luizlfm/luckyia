@@ -169,6 +169,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   /** Sem Arduino vinculado: esconde os sensores que só ele fornece (chuva, distância, porta). */
   @Input() arduinoLinked = true;
   miniOpen = false;
+  /** Celular: a conversa curta só abre quando a pessoa toca na barra (nunca sozinha). */
+  private get isMobile(): boolean {
+    try { return window.matchMedia('(max-width: 760px)').matches; } catch { return false; }
+  }
   miniHover = false;
   private readonly hostElement: ElementRef<HTMLElement> = inject(ElementRef);
 
