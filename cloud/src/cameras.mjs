@@ -48,9 +48,11 @@ export function createCameras(env) {
 
   async function status() {
     const list = await sites();
+    const info = await getJson(env, 'cameras.tunnel', null);
     return {
       configured: list.length > 0,
       cloud: true,
+      bridge: info?.at ? { online: Date.now() - info.at < 30 * 60000, at: info.at } : null,
       sites: list.map(publicSite),
       channels: list.flatMap((site) => Array.from({ length: site.channelCount }, (_, i) => ({
         channel: site.slot * SITE_STRIDE + i + 1, site: site.slot, local: i + 1, status: 'online', error: '',
@@ -66,7 +68,13 @@ export function createCameras(env) {
     return { site, local, password: await open(env, site.password) };
   }
 
-  const base = (site) => `http://${site.host}${site.httpPort && site.httpPort !== 80 ? `:${site.httpPort}` : ''}`;
+  const direct = (site) => `http://${site.host}${site.httpPort && site.httpPort !== 80 ? `:${site.httpPort}` : ''}`;
+  /** Túnel aberto pelo celular de casa (trycloudflare). Vale enquanto o celular mandar sinal (até 30 min). */
+  const tunnel = async () => {
+    const info = await getJson(env, 'cameras.tunnel', null);
+    return info?.url && Date.now() - info.at < 30 * 60000 ? info.url : '';
+  };
+  const base = async (site) => (await tunnel()) || direct(site);
 
   return {
     status,
@@ -80,7 +88,7 @@ export function createCameras(env) {
       const newPassword = String(input.password || '');
       const channelCount = Number(input.channelCount);
       const validHost = /^(\d{1,3}(\.\d{1,3}){3}|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$/.test(host) && host.length <= 253;
-      if (/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) throw new Error('Esse é o endereço de dentro de casa. Use o endereço DDNS do DVR (ex.: minhacasa.ddns-intelbras.com.br).');
+      if (!(await tunnel()) && /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) throw new Error('Esse é o endereço de dentro de casa. Use o endereço DDNS do DVR (ex.: minhacasa.ddns-intelbras.com.br).');
       if (!validHost || !username || (!newPassword && !existing) || !Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535
         || !Number.isInteger(channelCount) || channelCount < 1 || channelCount > MAX_CHANNELS) {
         throw new Error(`Informe endereço DDNS, porta HTTP, usuário, senha e de 1 a ${MAX_CHANNELS} canais`);
@@ -96,9 +104,9 @@ export function createCameras(env) {
         channelCount, defaultQuality: input.streamType === 'main' ? 'hd' : 'sd',
       };
       // Testa antes de salvar: pega uma foto do canal 1.
-      const test = await digestFetch(`${base(site)}/cgi-bin/snapshot.cgi?channel=1`, username, newPassword || await open(env, existing.password), AbortSignal.timeout(10000))
+      const test = await digestFetch(`${await base(site)}/cgi-bin/snapshot.cgi?channel=1`, username, newPassword || await open(env, existing.password), AbortSignal.timeout(10000))
         .catch(() => null);
-      if (!test) throw new Error('Não consegui alcançar o DVR pela internet. Confira o DDNS e se a porta está aberta no roteador.');
+      if (!test) throw new Error((await tunnel()) ? 'O celular da ponte está ligado, mas não alcançou o DVR. Confira se o DVR está ligado.' : 'Não consegui alcançar o DVR pela internet. Ligue o celular da ponte das câmeras (ou abra a porta no roteador).');
       if (test.status === 401) throw new Error('O DVR recusou o usuário ou a senha.');
       if (!test.ok) throw new Error(`O DVR respondeu com erro (${test.status}).`);
       try { await test.body?.cancel(); } catch { /* */ }
@@ -116,7 +124,7 @@ export function createCameras(env) {
     async snapshot(channel) {
       const found = await locate(channel);
       if (!found) return new Response('Câmera não configurada', { status: 404 });
-      const upstream = await digestFetch(`${base(found.site)}/cgi-bin/snapshot.cgi?channel=${found.local}`, found.site.username, found.password, AbortSignal.timeout(10000));
+      const upstream = await digestFetch(`${await base(found.site)}/cgi-bin/snapshot.cgi?channel=${found.local}`, found.site.username, found.password, AbortSignal.timeout(10000));
       if (!upstream.ok) return new Response('O DVR não respondeu', { status: 502 });
       return new Response(upstream.body, { headers: { 'Content-Type': upstream.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'no-store' } });
     },
@@ -126,7 +134,7 @@ export function createCameras(env) {
       const found = await locate(channel);
       if (!found) return new Response('Câmera não configurada', { status: 404 });
       const subtype = quality === 'hd' ? 0 : 1;
-      const upstream = await digestFetch(`${base(found.site)}/cgi-bin/mjpg/video.cgi?channel=${found.local}&subtype=${subtype}`, found.site.username, found.password);
+      const upstream = await digestFetch(`${await base(found.site)}/cgi-bin/mjpg/video.cgi?channel=${found.local}&subtype=${subtype}`, found.site.username, found.password);
       if (!upstream.ok) return new Response('O DVR não respondeu', { status: 502 });
       return new Response(upstream.body, {
         headers: { 'Content-Type': upstream.headers.get('content-type') || 'multipart/x-mixed-replace', 'Cache-Control': 'no-store' },

@@ -55,6 +55,23 @@ async function route(request, env, ctx) {
 
   if (method === 'GET' && path === '/health') return json(200, { service: 'lucky-cloud', ok: true });
 
+  // Celular da ponte das câmeras: registra o endereço do túnel (chave própria, sem login).
+  if (method === 'POST' && path === '/device/tunnel') {
+    const key = String(env.TUNNEL_KEY || '').trim();
+    if (!key || String(request.headers.get('x-lucky-key') || '').trim() !== key) return json(401, { ok: false });
+    const tunnelUrl = String(url.searchParams.get('url') || '');
+    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(tunnelUrl)) return json(400, { ok: false, error: 'Endereço de túnel inválido' });
+    await putJson(env, 'cameras.tunnel', { url: tunnelUrl, at: Date.now() });
+    return json(200, { ok: true });
+  }
+  // Instalador do celular: só com o código de pareamento (vale 48 h).
+  if (method === 'GET' && path === '/device/phone-setup') {
+    const pair = await getJson(env, 'tunnel.pair', null);
+    const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+    if (!pair || pair.exp < Date.now() || code !== pair.code || !env.TUNNEL_KEY) return new Response('echo "Código inválido ou vencido. Peça um novo."\n', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    return new Response(phoneScript(String(env.TUNNEL_KEY).trim(), url.origin, String(url.searchParams.get('dvr') || 'http://192.168.1.12:3389')), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
   // Placa Arduino (Ethernet Shield): autentica pela chave própria, sem login.
   if (method === 'POST' && path === '/device/arduino') return createArduino(env).devicePoll(request, url);
 
@@ -196,6 +213,14 @@ async function route(request, env, ctx) {
     if (method === 'POST' && (path === '/learn' || path === '/forget')) {
       const input = await body(request, 4096);
       return json(200, path === '/learn' ? await knowledge.learn(input.question, input.answer) : await knowledge.forget(String(input.question || '')));
+    }
+
+    // ---------- Celular da ponte das câmeras: código para instalar ----------
+    if (method === 'POST' && path === '/cameras/pair' && user.role === 'admin') {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => alphabet[n % alphabet.length]).join('');
+      await putJson(env, 'tunnel.pair', { code, exp: Date.now() + 48 * 3600000 });
+      return json(200, { code, command: `curl -fsSL "${url.origin}/device/phone-setup?code=${code}" | sh` });
     }
 
     // ---------- Diagnóstico temporário: o servidor alcança o DVR? ----------
@@ -375,3 +400,42 @@ export default {
     if (status.configured && status.autoSync) ctx.waitUntil(syncSmartLife(env, tuya, 'automática').catch(() => undefined));
   },
 };
+
+/** Script do Termux: instala o cloudflared, abre o túnel até o DVR e avisa o LUCKY (com reinício automático). */
+function phoneScript(key, api, dvr) {
+  if (!/^http:\/\/[0-9.]+(:\d+)?$/.test(dvr)) dvr = 'http://192.168.1.12:3389';
+  return `#!/data/data/com.termux/files/usr/bin/sh
+# LUCKY — ponte das câmeras (túnel Cloudflare até o DVR)
+echo "LUCKY: instalando (pode demorar uns minutos)..."
+yes | pkg update >/dev/null 2>&1
+pkg install -y cloudflared curl termux-tools >/dev/null 2>&1 || { echo "Falhou a instalação. Confira a internet e rode de novo."; exit 1; }
+cat > ~/lucky-ponte.sh <<'EOF'
+#!/data/data/com.termux/files/usr/bin/sh
+KEY='${key}'
+API='${api}'
+DVR='${dvr}'
+termux-wake-lock 2>/dev/null
+pkill -f "cloudflared tunnel" 2>/dev/null
+# avisa o LUCKY a cada 5 min que a ponte está viva
+( while true; do sleep 300; [ -s ~/.lucky-url ] && curl -fsS -m 20 -X POST -H "X-Lucky-Key: $KEY" "$API/device/tunnel?url=$(cat ~/.lucky-url)" >/dev/null 2>&1; done ) &
+while true; do
+  cloudflared tunnel --no-autoupdate --url "$DVR" 2>&1 | while IFS= read -r line; do
+    u=$(echo "$line" | grep -o 'https://[a-z0-9-]*\\.trycloudflare\\.com' | head -n1)
+    if [ -n "$u" ]; then
+      echo "$u" > ~/.lucky-url
+      curl -fsS -m 20 -X POST -H "X-Lucky-Key: $KEY" "$API/device/tunnel?url=$u" >/dev/null 2>&1 && echo "LUCKY: ponte das câmeras ligada."
+    fi
+  done
+  echo "LUCKY: túnel caiu, religando em 10 s..."
+  sleep 10
+done
+EOF
+chmod +x ~/lucky-ponte.sh
+mkdir -p ~/.termux/boot
+printf '#!/data/data/com.termux/files/usr/bin/sh\\nnohup ~/lucky-ponte.sh > ~/lucky-ponte.log 2>&1 &\\n' > ~/.termux/boot/lucky-ponte
+chmod +x ~/.termux/boot/lucky-ponte
+nohup ~/lucky-ponte.sh > ~/lucky-ponte.log 2>&1 &
+sleep 15
+if grep -q "ponte das câmeras ligada" ~/lucky-ponte.log; then echo "PRONTO! As câmeras já aparecem no LUCKY."; else echo "Ligando... confira em 1 minuto com: tail ~/lucky-ponte.log"; fi
+`;
+}
