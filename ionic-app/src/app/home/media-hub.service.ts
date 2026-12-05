@@ -62,7 +62,14 @@ export class MediaHubService {
   get hasMedia(): boolean { return this.youtubeLoaded || !!this.station || !!this.spotifyNow; }
 
   /** Último player que começou a tocar (o rodapé e os comandos de voz usam). */
-  lastSource: 'youtube' | 'radio' | 'spotify' | null = null;
+  private last: 'youtube' | 'radio' | 'spotify' | null = this.read<'youtube' | 'radio' | 'spotify' | null>('lucky.media.last', null);
+  /** (fica guardado: ao recarregar a página o rodapé continua no último player usado) */
+  get lastSource(): 'youtube' | 'radio' | 'spotify' | null { return this.last; }
+  set lastSource(value: 'youtube' | 'radio' | 'spotify' | null) {
+    if (value === this.last) return;
+    this.last = value;
+    this.write('lucky.media.last', value);
+  }
 
   /** Quem recebe "pausa/próximo/volume" agora: o que está tocando; senão o último usado. */
   controlTarget(youtubeLoaded: boolean): 'youtube' | 'radio' | 'spotify' {

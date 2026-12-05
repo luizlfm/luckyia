@@ -4,6 +4,7 @@ import { MediaHubService } from './media-hub.service';
 export interface Video { id: string; title: string; channel: string; image: string; published?: string; live?: boolean; duration?: number; views?: number }
 
 const HISTORY_KEY = 'lucky.youtube.history';
+const SESSION_KEY = 'lucky.youtube.session';
 
 /**
  * Player do YouTube do LUCKY, fora das telas: o vídeo continua tocando ao trocar de tela.
@@ -44,6 +45,37 @@ export class YoutubePlayerService {
   constructor() {
     window.addEventListener('message', this.onMessage);
     this.hub.stopYoutube = () => this.pause();
+    this.restore();
+  }
+
+  /** Página recarregada: volta o último vídeo de onde parou (tocando, se estava tocando). */
+  private restore(): void {
+    const saved = this.read<{ video: Video; list: Video[]; time: number; playing: boolean } | null>(SESSION_KEY, null);
+    if (!saved?.video || !/^[\w-]{11}$/.test(saved.video.id)) return;
+    this.current = saved.video;
+    this.list = saved.list ?? [];
+    this.time = saved.time || 0;
+    this.duration = saved.video.duration || 0;
+    this.state = 2;
+    this.embedUrl = this.urlFor(saved.video.id, saved.playing, Math.floor(this.time));
+    this.hub.youtubeLoaded = true;
+    if (saved.playing) this.hub.lastSource = 'youtube';
+    this.registerVoice();
+  }
+
+  private savedAt = 0;
+  /** Guarda o vídeo atual (para voltar nele se a página recarregar). */
+  private saveSession(force = false): void {
+    if (!force && Date.now() - this.savedAt < 4000) return;
+    this.savedAt = Date.now();
+    if (!this.current) { try { localStorage.removeItem(SESSION_KEY); } catch { /* ok */ } return; }
+    this.write(SESSION_KEY, { video: this.current, list: this.list.slice(0, 30), time: Math.floor(this.time), playing: this.playing });
+  }
+
+  private urlFor(id: string, autoplay: boolean, start = 0): string {
+    // youtube-nocookie: player oficial sem cookies de rastreio até tocar; enablejsapi: controles do LUCKY
+    const from = start > 3 ? `&start=${start}` : '';
+    return `https://www.youtube-nocookie.com/embed/${id}?autoplay=${autoplay ? 1 : 0}${from}&rel=0&modestbranding=1&playsinline=1&controls=0&iv_load_policy=3&cc_lang_pref=pt&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
   }
 
   get playing(): boolean { return this.state === 1 || this.state === 3; }
@@ -58,7 +90,7 @@ export class YoutubePlayerService {
     if (data?.event === 'onStateChange' && typeof data.info === 'number') this.applyState(data.info);
     if (data?.event === 'infoDelivery' && data.info && typeof data.info === 'object') {
       const info = data.info as { currentTime?: number; duration?: number; playerState?: number; volume?: number; muted?: boolean };
-      if (typeof info.currentTime === 'number') this.time = info.currentTime;
+      if (typeof info.currentTime === 'number') { this.time = info.currentTime; this.saveSession(); }
       if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
       if (Date.now() < this.applyUntil) {
         // player recém-aberto: se ele está diferente do guardado, corrige
@@ -77,6 +109,7 @@ export class YoutubePlayerService {
     this.state = state;
     this.hub.youtubePlaying = this.playing;
     if (state === 1) this.started = true;
+    if (state !== was) this.saveSession(true);
     if (state === 1 && was !== 1) this.hub.pauseOthers('youtube');
     if (state === 0 && was !== 0 && this.autoNext) setTimeout(() => this.zone.run(() => this.next()), 600);
     this.hub.tick(true);
@@ -110,13 +143,13 @@ export class YoutubePlayerService {
     this.current = video;
     this.started = false;
     this.state = 3; this.time = 0; this.duration = video.duration || 0; this.speed = 1; this.captions = false;
-    // youtube-nocookie: player oficial sem cookies de rastreio até tocar; enablejsapi: controles do LUCKY
-    this.embedUrl = `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=0&iv_load_policy=3&cc_lang_pref=pt&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+    this.embedUrl = this.urlFor(video.id, true);
     this.hub.youtubePlaying = true;
     this.hub.youtubeLoaded = true;
     this.history = [video, ...this.history.filter((v) => v.id !== video.id)].slice(0, 20);
     this.write(HISTORY_KEY, this.history);
     this.registerVoice();
+    this.saveSession(true);
     this.hub.tick(true);
   }
 
@@ -218,6 +251,7 @@ export class YoutubePlayerService {
     this.hub.youtubeLoaded = false;
     this.hub.youtubeControl = undefined;
     this.hub.youtubeVolume = undefined;
+    this.saveSession(true);
     if (this.hub.lastSource === 'youtube') this.hub.lastSource = null;
     this.hub.tick(true);
   }
