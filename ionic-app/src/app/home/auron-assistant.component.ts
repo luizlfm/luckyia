@@ -2447,6 +2447,21 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     if (!this.listening || !this.wakeMode || !this.isVoiceOwner) return;
     // Sempre ouvindo pelo servidor: só age com "Lucky" (ou tocando no microfone).
     if (this.cloudStt) {
+      if (Date.now() < this.nameHeardUntil) {
+        // acabou de chamar "Lucky": a próxima frase vale sem o nome
+        this.nameHeardUntil = Date.now() + 10000;
+        this.mood = 'listening';
+        this.bubble = 'Pode falar, estou ouvindo…';
+        clearTimeout(this.wakeTimer);
+        this.wakeTimer = setTimeout(() => this.zone.run(() => {
+          if (this.mood !== 'listening' || Date.now() < this.nameHeardUntil) return;
+          this.mood = 'idle';
+          this.bubble = 'Estou aqui. É só dizer “Lucky”.';
+          this.changeDetector.detectChanges();
+        }), 10500);
+        this.changeDetector.detectChanges();
+        return;
+      }
       this.bubble = 'Responda dizendo “Lucky, sim” ou toque no microfone.';
       this.changeDetector.detectChanges();
       return;
@@ -3060,7 +3075,14 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const match = lead && WAKE_WORD.test(lead[1]) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
       if (match) {
         const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
-        if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) { restore(); this.nameHeardUntil = Date.now() + 8000; this.armWake(); return; }
+        if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {
+          // Só "Lucky": responde e a próxima frase (sem o nome) já vale como pedido.
+          restore();
+          this.nameHeardUntil = Date.now() + 15000;
+          this.activeSeq = this.requestSeq;
+          this.reply({ text: 'Em que posso ajudar?' });
+          return;
+        }
         this.nameHeardUntil = 0;
         this.wakeArmed = false;
         clearTimeout(this.wakeTimer);
