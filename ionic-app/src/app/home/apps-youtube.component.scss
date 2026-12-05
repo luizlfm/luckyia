@@ -20,13 +20,13 @@
 .body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-auto-rows: min-content; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .body > .browse { grid-column: 1 / -1; }
 /* vídeo + controles + título cabem na altura da tela (largura calculada pela altura disponível) */
-.watch { --pw: min(100%, calc((100dvh - 350px) * 16 / 9)); min-width: 0; align-self: start; }
+.watch { --pw: min(100%, calc((100dvh - 460px) * 16 / 9)); min-width: 0; align-self: start; }
 .watch > .yt-player, .watch > .ctl, .watch > .watch-info { width: var(--pw); min-width: min(100%, 420px); margin-inline: auto; }
 /* "A seguir" acompanha a altura do vídeo e rola por dentro (sem buraco embaixo do player) */
 .body > .next { align-self: stretch; height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
 .yt-player { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: #000; scroll-margin-top: 10px; }
 .yt-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.ctl { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: #0b1520; }
+.ctl { display: grid; gap: 4px; margin-top: 6px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: #0b1520; }
 .ctl-seek { display: flex; align-items: center; gap: 10px; color: #9fb0c0; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
 .ctl-seek input { flex: 1; accent-color: #ff0033; cursor: pointer; }
 .ctl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
