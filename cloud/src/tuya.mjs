@@ -217,6 +217,20 @@ export function createTuya(env) {
     async refresh() {
       await loadCache();
       if (!cache.devices.length) return cache;
+      // online/offline + estado de todos numa chamada só
+      const fresh = await call('GET', '/v1.0/iot-01/associated-users/devices?size=100').catch(() => null);
+      if (fresh?.devices?.length) {
+        for (const entry of fresh.devices) {
+          const device = cache.devices.find((item) => item.id === entry.id);
+          if (!device) continue;
+          device.online = !!entry.online;
+          if (Array.isArray(entry.status)) device.status = entry.status.map((item) => ({ code: item.code, value: item.value }));
+          if (device.switchCode) device.on = device.status.find((item) => item.code === device.switchCode)?.value === true;
+        }
+        cache.refreshedAt = Date.now();
+        await saveCache();
+        return cache;
+      }
       for (let i = 0; i < cache.devices.length; i += 20) {
         const ids = cache.devices.slice(i, i + 20).map((device) => device.id).join(',');
         const list = await call('GET', `/v1.0/iot-03/devices/status?device_ids=${ids}`).catch(() => []);

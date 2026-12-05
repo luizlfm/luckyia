@@ -176,6 +176,22 @@ async function route(request, env, ctx) {
       return json(200, path === '/learn' ? await knowledge.learn(input.question, input.answer) : await knowledge.forget(String(input.question || '')));
     }
 
+    // ---------- Diagnóstico temporário: o servidor alcança o DVR? ----------
+    if (method === 'GET' && path === '/diag/reach' && user.role === 'admin') {
+      const host = url.searchParams.get('host') || '';
+      const out = [];
+      for (const port of (url.searchParams.get('ports') || '80').split(',')) {
+        const started = Date.now();
+        try {
+          const res = await fetch(`http://${host}:${port}/cgi-bin/snapshot.cgi?channel=1`, { signal: AbortSignal.timeout(8000), redirect: 'manual' });
+          out.push({ port, status: res.status, auth: res.headers.get('www-authenticate')?.slice(0, 40) || null, server: res.headers.get('server'), ms: Date.now() - started });
+        } catch (error) {
+          out.push({ port, error: String(error?.message || error).slice(0, 160), ms: Date.now() - started });
+        }
+      }
+      return json(200, { host, out });
+    }
+
     // ---------- Ouvir: transcreve a fala (quando o reconhecimento do navegador não funciona) ----------
     if (method === 'POST' && path === '/stt') {
       const audio = new Uint8Array(await request.arrayBuffer());
