@@ -251,8 +251,11 @@ async function route(request, env, ctx) {
       for (const d of (await getJson(env, 'devices', {})).devices ?? []) if (d?.name) names.add(String(d.name));
       for (const s of (await getJson(env, 'scenes', {})).scenes ?? []) if (s?.name) names.add(String(s.name));
       const vocab = [...names].slice(0, 40).join(', ');
-      const prompt = `LUCKY, assistente da casa. Pedidos como: acende a luz da sala, desliga a TV, abre a porta, tranca a porta, mostra as câmeras, que horas são, vai chover amanhã.${vocab ? ` Aparelhos e cenas: ${vocab}.` : ''}`.slice(0, 700);
-      const input = { audio: btoa(bin), language: 'pt', task: 'transcribe', vad_filter: true, initial_prompt: prompt };
+      const shortAnswer = url.searchParams.get('short') === '1';
+      const prompt = `Conversa com o LUCKY.${vocab ? ` ${vocab}.` : ''}`.slice(0, 600);
+      const input = shortAnswer
+        ? { audio: btoa(bin), language: 'pt', task: 'transcribe' }
+        : { audio: btoa(bin), language: 'pt', task: 'transcribe', vad_filter: true, initial_prompt: prompt };
       let result;
       try { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', input); }
       catch { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: input.audio, language: 'pt', task: 'transcribe' }); }
@@ -267,7 +270,10 @@ async function route(request, env, ctx) {
       } else if (/^(obrigad[oa]|muito obrigad[oa]|tchau|tchau tchau|valeu|ok|okay|tá|ta|e aí|eai|oi|ah|é|hum|hmm|sim|não|nao|música|aplausos|risos|silêncio|thank you|thanks|bye|you)$/.test(bare)) text = '';
       // todos os trechos com cara de "sem fala"
       const segments = Array.isArray(result?.segments) ? result.segments : [];
-      if (segments.length && segments.every((s) => Number(s?.no_speech_prob) > 0.6)) text = '';
+      if (!shortAnswer && segments.length && segments.every((s) => Number(s?.no_speech_prob) > 0.6)) text = '';
+      // repetiu o vocabulário que mandamos (acontece no silêncio)
+      const low = text.toLowerCase();
+      if (/conversa com o lucky/i.test(text) || [...names].filter((n) => low.includes(n.toLowerCase())).length >= 3) text = '';
       return json(200, { ok: true, text });
     }
 

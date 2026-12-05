@@ -1611,6 +1611,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.push('auron', reply.text, reply.card, reply.ok, reply.source, reply.map, reply.details, reply.options);
     // Pergunta do LUCKY: depois de falar, ele continua ouvindo a resposta sem precisar dizer "LUCKY".
     this.expectAnswer = !!(reply.options?.length || /\?\s*["”]?$/.test(reply.text.trim()) || this.pending || this.lesson || this.awaitingSteps || this.ui.activeForm);
+    this.questionAt = this.expectAnswer ? Date.now() : 0;
     if (this.expectAnswer && (!this.speakReplies || !this.isVoiceOwner)) this.listenForAnswer();
     // Pergunta com botões fora da tela Início: abre a conversa curta para responder.
     // Fora da tela Início: cada resposta nova reabre a conversa curta (fecha sozinha depois).
@@ -2927,6 +2928,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
 
   /** Quanto tempo de voz de verdade a gravação teve (silêncio/barulho curto não vira pedido). */
   private recordVoiceMs = 0;
+  /** Quando o LUCKY fez a última pergunta (sim/não…): até 2 min depois, resposta curta vale. */
+  private questionAt = 0;
 
   private finishRecording(): void {
     const recorder = this.recorder;
@@ -2940,7 +2943,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.recordChunks = [];
     this.stopListening();
     // esperando resposta (sim/não): fala curtinha vale
-    const answering = this.awaitingAnswer;
+    const answering = this.awaitingAnswer || Date.now() - this.questionAt < 120000;
     if (audio.size < 2000 || this.recordVoiceMs < (answering ? 120 : 450)) {
       this.bubble = 'Não ouvi nada. Toque no microfone e fale.';
       this.changeDetector.detectChanges();
