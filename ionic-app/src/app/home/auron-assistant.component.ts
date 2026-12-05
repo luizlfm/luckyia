@@ -3039,6 +3039,13 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     const answering = Date.now() < this.nameHeardUntil;
     if (audio.size < 2000 || voiceMs < (answering ? 120 : 300)) return;
     this.wakeSending = true;
+    const prevMood = this.mood;
+    const prevBubble = this.bubble;
+    this.mood = 'thinking';
+    this.bubble = 'Pensando…';
+    this.changeDetector.detectChanges();
+    // não era com "Lucky": volta como estava
+    const restore = () => { if (this.mood === 'thinking') { this.mood = prevMood === 'thinking' ? 'idle' : prevMood; this.bubble = prevBubble; } };
     try {
       const token = sessionToken();
       const response = await fetch(`${luckyBase()}/stt${answering ? '?short=1' : ''}`, {
@@ -3047,13 +3054,13 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         body: audio,
       });
       const heard = String(((await response.json().catch(() => ({}))) as { text?: string }).text || '').trim();
-      if (loop !== this.wakeLoop || !heard) return;
+      if (loop !== this.wakeLoop || !heard) { restore(); return; }
       // "Lucky" tem que ser a primeira palavra (ou depois de "ei/oi"): nada de adivinhar
       const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
       const match = lead && WAKE_WORD.test(lead[1]) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
       if (match) {
         const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
-        if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) { this.nameHeardUntil = Date.now() + 8000; this.armWake(); return; }
+        if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) { restore(); this.nameHeardUntil = Date.now() + 8000; this.armWake(); return; }
         this.nameHeardUntil = 0;
         this.wakeArmed = false;
         clearTimeout(this.wakeTimer);
@@ -3067,7 +3074,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         this.send(heard);
       }
       // sem "Lucky": era conversa da casa, ignora
-    } catch { /* sem internet: tenta no próximo trecho */ }
+      else restore();
+    } catch { restore(); /* sem internet: tenta no próximo trecho */ }
     finally {
       this.wakeSending = false;
       this.changeDetector.detectChanges();
