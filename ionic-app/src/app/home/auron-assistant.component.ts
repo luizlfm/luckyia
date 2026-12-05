@@ -674,7 +674,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     // Cenas/comandos: carrega e acompanha as edições feitas na tela Automação.
     this.subscriptions.push(this.scenesService.file$.subscribe((file) => { this.scenesFile = file; this.changeDetector.detectChanges(); }));
     // Telas enviando um pedido (ex.: "aprenda o comando …"): abre a conversa curta e trata como digitado.
-    this.subscriptions.push(this.ui.prompt$.subscribe((text) => this.zone.run(() => { if (this.compact && !this.isMobile) this.miniOpen = true; this.send(text); })));
+    this.subscriptions.push(this.ui.prompt$.subscribe((text) => this.zone.run(() => this.send(text))));
     // Telas pedindo para falar (ex.: confirmação de exclusão): fala e já escuta a resposta.
     this.subscriptions.push(this.ui.say$.subscribe((text) => this.zone.run(() => {
       this.stopSpeaking();
@@ -1722,8 +1722,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.questionAt = this.expectAnswer ? Date.now() : 0;
     if (this.expectAnswer && (!this.speakReplies || !this.isVoiceOwner)) this.listenForAnswer();
     // Pergunta com botões fora da tela Início: abre a conversa curta para responder.
-    // Fora da tela Início: cada resposta nova reabre a conversa curta (fecha sozinha depois).
-    if (this.compact && !this.isMobile) { this.miniOpen = true; this.scheduleMiniClose(); }
+    // Fora da tela Início a resposta aparece na barra de cima; a conversa curta só abre sozinha
+    // quando há botões para responder (o resto fica oculto — abre tocando no robozinho).
+    if (this.compact && !this.isMobile && reply.options?.length) { this.miniOpen = true; this.scheduleMiniClose(); }
     this.say(this.prefs.short ? (reply.text.match(/^[^.!?]+[.!?]/)?.[0] ?? reply.text) : reply.text);
   }
 
