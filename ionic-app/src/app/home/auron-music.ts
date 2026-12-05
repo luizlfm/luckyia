@@ -48,11 +48,14 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
   }
 
   // 2) controles. "para"/"volta" sozinhos são de outros comandos (cancelar, voltar de tela): só com "música".
-  if (musical || connected) {
-    if (/^(pausa|pause|pausar)( a)?( musica| o spotify| spotify)?$/.test(text) || (musical && /^(pausa|pause|pausar|para|parar|pare)\b/.test(text))) return { kind: 'control', action: 'pause' };
-    if (/^(proxima|pula|pular|passa|passar|avanca|avancar)( a)?( musica| faixa)?$/.test(text) || (musical && /^(proxima|pula|pular|passa)\b/.test(text))) return { kind: 'control', action: 'next' };
-    if (/^((a )?musica anterior|(a )?faixa anterior|volta a musica|voltar a musica)$/.test(text)) return { kind: 'control', action: 'previous' };
-    if (/^(continua|continuar|continue|despausa|retoma|retomar|volta a tocar|play)( a)?( musica| o spotify)?$/.test(text)) return { kind: 'control', action: 'play' };
+  // Aceita qualquer jeito de falar: "muda a música", "troca de música", "passar para a próxima", "pula essa"…
+  const nextWord = /\b(proxima|outra musica|outra faixa|pula essa|pular essa|passa essa)\b/.test(text);
+  const changeVerb = /\b(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)\b/.test(text);
+  if (musical || connected || nextWord) {
+    if (/\banterior\b/.test(text) || /\b(volta|voltar|volte|retorna)\b.*\b(musica|faixa)\b/.test(text) && !/\b(volta|voltar) a tocar\b/.test(text)) return { kind: 'control', action: 'previous' };
+    if (nextWord || (changeVerb && (musical || /^(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)$/.test(text)))) return { kind: 'control', action: 'next' };
+    if (/^(pausa|pause|pausar)\b/.test(text) || (musical && /\b(pausa|pause|pausar|para|parar|pare|desliga|desligar)\b/.test(text))) return { kind: 'control', action: 'pause' };
+    if (/\b(continua|continuar|continue|despausa|despausar|retoma|retomar|volta a tocar|voltar a tocar)\b/.test(text) && (musical || /^(continua|continuar|continue|despausa|despausar|retoma|retomar|volta a tocar|voltar a tocar)$/.test(text))) return { kind: 'control', action: 'play' };
   }
 
   // 3) volume da música (o do Arduino é de 1 a 5, sem dizer "música")

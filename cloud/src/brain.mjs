@@ -267,7 +267,7 @@ O que você já sabe sobre o usuário e a casa:
 ${facts}
 
 Regras:
-1. Se o usuário pedir para FAZER algo na casa (ligar, desligar, abrir, fechar, acender, trancar, tocar, mudar algo de um aparelho ou tela) que você não sabe executar, responda tipo "acao" e resposta curta dizendo que ainda não sabe fazer isso.
+1. Se o usuário pedir para FAZER algo (ligar, desligar, abrir, fechar, acender, trancar, tocar, pausar, passar ou mudar música, mudar algo de um aparelho ou tela), responda tipo "acao" e resposta curta dizendo que não entendi o pedido e sugerindo repetir de outro jeito. NUNCA diga que vai fazer, que fez ou que está fazendo uma ação: você não executa nada, só conversa.
 2. Caso contrário, tipo "conversa": responda à pergunta ou converse. Use o que você já sabe. Se não souber um fato da casa, diga que não sabe e peça para ele ensinar. Não invente dados pessoais.
 3. Em "aprender", coloque SOMENTE fatos duradouros que o usuário acabou de contar sobre ele, gostos, a família, a casa ou rotinas (ex.: {"pergunta":"horário que o filho chega","resposta":"O filho chega às 18h."}). Se não houver fato novo, use lista vazia. Nunca guarde senhas, documentos ou dados de cartão.
 Responda APENAS com um JSON no formato {"tipo":"conversa"|"acao","resposta":"...","aprender":[{"pergunta":"...","resposta":"..."}]}.`;

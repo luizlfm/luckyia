@@ -559,6 +559,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   // ---------- Música (Spotify) ----------
   /** Spotify conectado: só então "toca X" (sem dizer "música") vai para o Spotify em vez do som do Arduino. */
   private spotifyConnected = false;
+  private spotifyCheckTimer?: ReturnType<typeof setInterval>;
 
   private async musicReply(intent: MusicIntent): Promise<Reply> {
     if (intent.kind === 'screen') {
@@ -604,7 +605,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (CLOUD) {
-      this.http.get<{ connected: boolean }>(`${luckyBase()}/spotify/status`).subscribe({ next: (s) => { this.spotifyConnected = !!s?.connected; }, error: () => undefined });
+      const checkSpotify = () => this.http.get<{ connected: boolean }>(`${luckyBase()}/spotify/status`).subscribe({ next: (s) => { this.spotifyConnected = !!s?.connected; }, error: () => undefined });
+      checkSpotify();
+      // conectou depois de abrir o app? passa a valer sem recarregar
+      this.spotifyCheckTimer = setInterval(() => { if (!this.spotifyConnected && !document.hidden) checkSpotify(); }, 60000);
     }
     document.addEventListener('pointerdown', this.outsideListener, true);
     this.loadChat();
@@ -654,6 +658,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearInterval(this.spotifyCheckTimer);
     document.removeEventListener('pointerdown', this.outsideListener, true);
     this.subscriptions.forEach((subscription) => subscription.unsubscribe());
     this.stopListening();
