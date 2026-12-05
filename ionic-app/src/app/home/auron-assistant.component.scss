@@ -776,3 +776,9 @@
 .avatar .ear.right { right: -36px; }
 .avatar .ear::before { top: -6px; bottom: -6px; right: -11px; width: 17px; border-radius: 10px / 34px; }
 .avatar .ear::after { left: 2px; width: 14px; height: 62px; }
+/* fones menores */
+.avatar .ear, .avatar .ear.right { width: 28px; height: 70px; }
+.avatar .ear.left { left: -24px; }
+.avatar .ear.right { right: -24px; }
+.avatar .ear::before { top: -5px; bottom: -5px; right: -9px; width: 13px; }
+.avatar .ear::after { left: 1px; width: 10px; height: 44px; }
