@@ -415,6 +415,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private meterFrame = 0;
   private wakeArmed = false;
   private recorder?: MediaRecorder;
+  /** O reconhecimento do navegador já entregou alguma fala nesta sessão? Até lá, o toque usa o servidor. */
+  private nativeHeard = false;
   private recordChunks: Blob[] = [];
   /** iPhone/iPad: o Safari não deixa o microfone ser aberto duas vezes (onda + reconhecimento). */
   private readonly isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2497,7 +2499,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.finishRecording();
       return;
     }
-    if (this.cloudStt) {
+    if (this.cloudStt || (CLOUD && !this.nativeHeard && 'MediaRecorder' in window)) {
       void this.recordOnce();
       return;
     }
@@ -2667,6 +2669,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private onSpeech(event: Parameters<NonNullable<SpeechRecognitionLike['onresult']>>[0], continuous: boolean): void {
     let finalText = '';
     let partial = '';
+    if (event.results.length) this.nativeHeard = true;
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
       if (result.isFinal) finalText += result[0].transcript;
@@ -2890,6 +2893,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       } else {
         this.send(text);
       }
+      if (this.wakeMode && !this.cloudStt && !this.recognition) setTimeout(() => this.zone.run(() => { if (this.wakeMode && !this.recognition && !this.recorder) void this.startListening(true); }), 600);
     } catch {
       if (this.mood === 'thinking') this.mood = 'idle';
       this.bubble = 'Não consegui falar com o servidor. Confira a internet e tente de novo.';
