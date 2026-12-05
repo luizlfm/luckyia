@@ -20,6 +20,19 @@ interface LoadedVoice { session: any; config: VoiceConfig }
 export type VoiceProgress = (loaded: number, total: number) => void;
 
 const asset = (path: string) => new URL(path, document.baseURI).href;
+
+/**
+ * Arquivo da voz. No app instalado (APK) vem junto (funciona sem internet). No site, vem do
+ * repositório oficial das vozes Piper no Hugging Face (arquivos idênticos; o site não hospeda
+ * arquivos de 60 MB).
+ */
+const PIPER_HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR';
+const isNativeApp = () => !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+function voiceUrl(file: string): string {
+  if (isNativeApp()) return asset(`voices/${file}`);
+  const [, name, quality] = /^pt_BR-([a-z]+)-([a-z]+)\./.exec(file) ?? [];
+  return name ? `${PIPER_HF}/${name}/${quality}/${file}` : asset(`voices/${file}`);
+}
 const dynamicImport = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
 
 let ortPromise: Promise<any> | null = null;
@@ -63,7 +76,7 @@ async function cachedFetch(url: string, onProgress?: VoiceProgress): Promise<Res
 export function isVoiceCached(voice: string): Promise<boolean> {
   const model = VOICE_MODELS[voice] ?? VOICE_MODELS['cadu'];
   if (!('caches' in window)) return Promise.resolve(false);
-  return caches.open(CACHE).then((cache) => cache.match(asset(`voices/${model}.onnx`))).then(Boolean).catch(() => false);
+  return caches.open(CACHE).then((cache) => cache.match(voiceUrl(`${model}.onnx`))).then(Boolean).catch(() => false);
 }
 
 /** Carrega o modelo (baixa na 1ª vez) e prepara o motor. */
@@ -73,8 +86,8 @@ export function loadVoice(voice: string, onProgress?: VoiceProgress): Promise<Lo
   if (!job) {
     job = (async () => {
       const lib = await ort();
-      const config = await (await cachedFetch(asset(`voices/${model}.onnx.json`))).json() as VoiceConfig;
-      const bytes = await (await cachedFetch(asset(`voices/${model}.onnx`), onProgress)).arrayBuffer();
+      const config = await (await cachedFetch(voiceUrl(`${model}.onnx.json`))).json() as VoiceConfig;
+      const bytes = await (await cachedFetch(voiceUrl(`${model}.onnx`), onProgress)).arrayBuffer();
       const session = await lib.InferenceSession.create(bytes);
       return { session, config };
     })();

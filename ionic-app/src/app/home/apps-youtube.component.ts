@@ -181,6 +181,21 @@ export class AppsYoutubeComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.hub.stopYoutube = () => this.closePlayer();
+    // comandos de voz do LUCKY ("pausa", "próximo", "volume 50"…) quando há vídeo aberto
+    this.hub.youtubeControl = (action) => {
+      if (action === 'pause') { if (this.ytPlaying) this.togglePlay(); }
+      else if (action === 'play') { if (!this.ytPlaying) this.togglePlay(); }
+      else if (action === 'next') this.playNext();
+      else this.playPrevious();
+      this.cd.detectChanges();
+    };
+    this.hub.youtubeSearch = (query) => { this.query = query; void this.search(true); };
+    this.hub.youtubeVolume = (value, delta) => {
+      const v = Math.max(0, Math.min(100, value ?? (this.ytVolume + (delta ?? 0))));
+      this.setVolume(v);
+      this.cd.detectChanges();
+      return v;
+    };
     window.addEventListener('message', this.onMessage);
     void this.init();
   }
@@ -189,6 +204,9 @@ export class AppsYoutubeComponent implements OnInit, OnDestroy {
     window.removeEventListener('message', this.onMessage);
     this.hub.youtubePlaying = false;
     this.hub.stopYoutube = undefined;
+    this.hub.youtubeControl = undefined;
+    this.hub.youtubeVolume = undefined;
+    this.hub.youtubeSearch = undefined;
   }
 
   private async init(): Promise<void> {
@@ -251,7 +269,8 @@ export class AppsYoutubeComponent implements OnInit, OnDestroy {
     this.history = [video, ...this.history.filter((v) => v.id !== video.id)].slice(0, 20);
     this.write(HISTORY_KEY, this.history);
     this.cd.detectChanges();
-    document.querySelector('.yt-player')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // volta a lista para o topo: player inteiro (com os controles) fica visível
+    document.querySelector('.yt .body')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   closePlayer(): void {

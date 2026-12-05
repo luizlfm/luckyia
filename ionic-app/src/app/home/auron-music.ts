@@ -6,6 +6,8 @@ export type MusicIntent =
   | { kind: 'control'; action: 'play' | 'pause' | 'next' | 'previous' }
   | { kind: 'volume'; value?: number; delta?: number }
   | { kind: 'now' }
+  | { kind: 'youtube'; query: string }
+  | { kind: 'radio'; query: string }
   | { kind: 'screen' };
 
 const PLAY_VERBS = '(?:toca|toque|tocar|coloca|coloque|colocar|bota|bote|botar|poe|ponha|play|reproduz|reproduza|quero ouvir|quero escutar|escutar|ouvir)';
@@ -19,7 +21,7 @@ const ARDUINO_SOUND = /\b(som|sons|bipe|bip|buzzer|apito|campainha|sirene|alarme
 export function parseMusic(raw: string, connected: boolean): MusicIntent | null {
   const text = normalize(raw).replace(/^(ei |hey |ola |oi )?(lucky|luke|luk|luc|luck|lucki|luki|luky)\s*/, '').trim();
   if (!text) return null;
-  const musical = /\b(spotify|musica|musicas|playlist|playlists|cancao|faixa|album|artista|banda)\b/.test(text);
+  const musical = /\b(spotify|musica|musicas|playlist|playlists|cancao|faixa|album|artista|banda|video|videos|youtube|radio)\b/.test(text);
   const isArduinoSound = ARDUINO_SOUND.test(text) || SOUND_ALIASES.some((entry) => entry.words.some((word) => text.includes(word)));
 
   if (/^(abre|abrir|abra|mostra|mostrar|ir para|vai para)( o| os| a)? (spotify|aplicativos|apps|player|musicas?)$/.test(text)) return { kind: 'screen' };
@@ -27,6 +29,17 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
 
   // 1) "toca …" (vem antes dos controles: "toca música para dormir" não é "parar")
   const play = new RegExp(`^${PLAY_VERBS}\\s+(.+)$`).exec(text);
+  // "toca no YouTube X" / "coloca o vídeo X" → YouTube; "toca a rádio X" → Rádios
+  if (play) {
+    const target = play[1];
+    const yt = /\b(no|na|pelo|pela|do|da) youtube\b|^(o |um )?(video|clipe) (de |do |da )?/.exec(target);
+    if (yt) {
+      const query = target.replace(/\b(no|na|pelo|pela|do|da) youtube\b/g, '').replace(/^(o |um )?(video|clipe) (de |do |da )?/, '').trim();
+      if (query) return { kind: 'youtube', query };
+    }
+    const radio = /^(a |uma )?radio (?:da |do |de )?(.+)$/.exec(target);
+    if (radio?.[2]) return { kind: 'radio', query: radio[2].trim() };
+  }
   if (play && (musical || (connected && !isArduinoSound))) {
     let query = play[1]
       .replace(/\b(no|na|pelo|pela) spotify\b/g, '')
@@ -58,10 +71,10 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
   }
 
   // Aceita qualquer jeito de falar: "muda a música", "troca de música", "passar para a próxima", "pula essa"…
-  const nextWord = /\b(proxima|outra musica|outra faixa|pula essa|pular essa|passa essa)\b/.test(text);
+  const nextWord = /\b(proxima|proximo video|outro video|outra musica|outra faixa|pula essa|pular essa|passa essa)\b/.test(text);
   const changeVerb = /\b(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)\b/.test(text);
   if (musical || connected || nextWord) {
-    if (/\banterior\b/.test(text) || /\b(volta|voltar|volte|retorna)\b.*\b(musica|faixa)\b/.test(text) && !/\b(volta|voltar) a tocar\b/.test(text)) return { kind: 'control', action: 'previous' };
+    if (/\banterior\b/.test(text) || /\b(volta|voltar|volte|retorna)\b.*\b(musica|faixa|video)\b/.test(text) && !/\b(volta|voltar) a tocar\b/.test(text)) return { kind: 'control', action: 'previous' };
     if (nextWord || (changeVerb && (musical || /^(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)$/.test(text)))) return { kind: 'control', action: 'next' };
     // "para" só no começo ("para a música"), nunca no meio da frase ("… para 70")
     if (/^(pausa|pause|pausar)\b/.test(text) || (musical && (/\b(pausa|pause|pausar)\b/.test(text) || /^(para|parar|pare|desliga|desligar|desliga o|para o)\b/.test(text)))) return { kind: 'control', action: 'pause' };

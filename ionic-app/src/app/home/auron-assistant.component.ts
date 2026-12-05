@@ -16,6 +16,7 @@ import { ClimateEvent, validClimateReading } from './climate-reading';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
 import { sessionToken, withToken } from './auth.service';
 import { MusicIntent, parseMusic } from './auron-music';
+import { MediaHubService } from './media-hub.service';
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'speaking' | 'alert';
 
@@ -139,6 +140,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly scenesService = inject(AuronScenesService);
   private readonly ui = inject(AuronUiService);
+  private readonly hub = inject(MediaHubService);
   /** Cenas e comandos da tela Automação. */
   scenesFile: ScenesFile | null = null;
 
@@ -565,6 +567,34 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     if (intent.kind === 'screen') {
       this.ui.send({ type: 'screen', id: 'apps' });
       return { text: 'Abrindo os aplicativos.' };
+    }
+    // ---- YouTube e Rádios (tocam dentro do LUCKY) ----
+    if (intent.kind === 'youtube') {
+      this.hub.openTab('youtube');
+      if (this.hub.youtubeSearch) this.hub.youtubeSearch(intent.query);
+      else this.hub.youtubeQuery = intent.query;
+      this.ui.send({ type: 'screen', id: 'apps' });
+      return { text: `Procurando ${intent.query} no YouTube.`, ok: true, source: 'YouTube' };
+    }
+    if (intent.kind === 'radio') {
+      const name = await this.hub.playRadioByName(intent.query).catch(() => null);
+      return name ? { text: `Tocando a rádio ${name}.`, ok: true, source: 'Rádio' } : { text: `Não achei a rádio ${intent.query}.`, ok: false };
+    }
+    // Controles vão para o que estiver tocando: vídeo aberto no YouTube > rádio > Spotify
+    if (intent.kind === 'control' || intent.kind === 'volume') {
+      if (this.hub.youtubeControl) {
+        if (intent.kind === 'volume') return { text: `Volume do vídeo em ${this.hub.youtubeVolume?.(intent.value, intent.delta)}%.`, ok: true };
+        this.hub.youtubeControl(intent.action);
+        const saidYt = { play: 'Continuando o vídeo.', pause: 'Vídeo pausado.', next: 'Próximo vídeo.', previous: 'Voltando o vídeo.' } as const;
+        return { text: saidYt[intent.action], ok: true };
+      }
+      if (this.hub.station && (this.hub.radioPlaying || this.hub.radioLoading)) {
+        if (intent.kind === 'volume') {
+          this.hub.setRadioVolume(intent.value ?? this.hub.radioVolume + (intent.delta ?? 0));
+          return { text: `Volume da rádio em ${this.hub.radioVolume}%.`, ok: true };
+        }
+        if (intent.action === 'pause') { this.hub.toggleRadio(); return { text: 'Rádio pausada.', ok: true }; }
+      }
     }
     if (!CLOUD) return { text: 'O Spotify só funciona na versão online do LUCKY.', ok: false };
     const base = luckyBase();

@@ -47,6 +47,7 @@ export class MediaHubService {
 
   // ---------- Navegação da tela Aplicativos ----------
   tab: AppsTab = 'spotify';
+  openTab(tab: AppsTab): void { this.tab = tab; this.bump(); }
   /** Pedido pendente para o YouTube (ex.: voz "toca no YouTube …" antes da tela abrir). */
   youtubeQuery = '';
   mapQuery = '';
@@ -249,6 +250,11 @@ export class MediaHubService {
   /** O player do YouTube avisa aqui quando começa a tocar (para parar a rádio/Spotify). */
   youtubePlaying = false;
   stopYoutube?: () => void;
+  /** Comandos de voz para o vídeo aberto (pausar, próximo, volume…). Existe só com um vídeo aberto. */
+  youtubeControl?: (action: 'play' | 'pause' | 'next' | 'previous', ) => void;
+  youtubeVolume?: (value?: number, delta?: number) => number;
+  /** Busca e toca no YouTube já aberto (voz: "toca no YouTube …"). */
+  youtubeSearch?: (query: string) => void;
 
   /** Só uma coisa toca por vez. */
   pauseOthers(source: 'radio' | 'spotify' | 'youtube'): void {

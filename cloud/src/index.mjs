@@ -21,6 +21,8 @@ function allowedOrigin(origin) {
   try {
     const { hostname, protocol } = new URL(origin);
     if (protocol === 'https:' && /^luckyia-8898f\.(web\.app|firebaseapp\.com)$/.test(hostname)) return origin;
+    // site no Cloudflare Pages (produção e prévias)
+    if (protocol === 'https:' && /^([a-z0-9-]+\.)?luckyia\.pages\.dev$/.test(hostname)) return origin;
     if (protocol === 'capacitor:' || hostname === 'localhost' || hostname === '127.0.0.1') return origin;
     if (/^192\.168\.\d+\.\d+$/.test(hostname)) return origin;
   } catch { /* */ }
