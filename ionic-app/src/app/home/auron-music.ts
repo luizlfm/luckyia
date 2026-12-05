@@ -27,8 +27,12 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
   if (/^(abre|abrir|abra|mostra|mostrar|ir para|vai para)( o| os| a)? (spotify|aplicativos|apps|player|musicas?)$/.test(text)) return { kind: 'screen' };
   if (/\b(que|qual) (musica|cancao|faixa) (e essa|esta tocando|ta tocando|tocando)\b|\bo que (esta|ta) tocando\b/.test(text)) return { kind: 'now' };
 
-  // 1) "toca …" (vem antes dos controles: "toca música para dormir" não é "parar")
-  const play = new RegExp(`^${PLAY_VERBS}\\s+(.+)$`).exec(text);
+  // 1) volume vem ANTES de tudo: "coloque o volume em 30" não é "toca …", "aumenta PARA 70" não é "parar"
+  const volume = parseVolume(text, musical, connected);
+  if (volume) return volume;
+
+  // 2) "toca …" (vem antes dos controles: "toca música para dormir" não é "parar")
+  const play = new RegExp(`^${PLAY_VERBS}\\s+(?:(?:pra|para) (?:tocar|ouvir) )?(.+)$`).exec(text);
   // "toca no YouTube X" / "coloca o vídeo X" → YouTube; "toca a rádio X" → Rádios
   if (play) {
     const target = play[1];
@@ -42,11 +46,13 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
   }
   if (play && (musical || (connected && !isArduinoSound))) {
     let query = play[1]
-      .replace(/\b(no|na|pelo|pela) spotify\b/g, '')
+      .replace(/\b(no|na|pelo|pela|do|da|o) spotify\b/g, '')
+      .replace(/\bspotify$/, '')
       .replace(/^(uma |um |a |o |as |os )/, '')
       .trim();
     if (/^(proxima|a proxima)( musica| faixa)?$/.test(query)) return { kind: 'control', action: 'next' };
-    if (/^(musica|musicas|alguma musica|uma musica|spotify|algo)$/.test(query) || !query) return { kind: 'control', action: 'play' };
+    if (/^(de novo|novamente|outra vez)$/.test(query)) return { kind: 'control', action: 'previous' };
+    if (/^(musica|musicas|alguma musica|uma musica|alguma coisa|qualquer (musica|coisa)|spotify|algo|ai|la)$/.test(query) || !query) return { kind: 'control', action: 'play' };
     let type: 'track' | 'artist' | 'playlist' | 'album' | undefined;
     const typed = /^(?:(?:a |o |minha |meu )?(musica|cancao|playlist|album|artista|banda)\s+(?:de |do |da |dos |das )?)(.+)$/.exec(query);
     // "música para dormir", "música pra treinar": é um estilo, busca a frase inteira
@@ -60,16 +66,8 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
     return { kind: 'play', query, type };
   }
 
-  // 2) controles. "para"/"volta" sozinhos são de outros comandos (cancelar, voltar de tela): só com "música".
-  // 2) volume vem ANTES dos controles: "aumenta o volume PARA 70" não é "parar"
-  const volumeWord = /\b(volume|aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|mais alto|mais baixo)\b/.test(text);
-  if (volumeWord && (musical || connected) && (musical || !/\b(tv|televisao|caixa|arduino|buzzer|som|bipe|campainha|alarme)\b/.test(text))) {
-    const number = /\b(\d{1,3})\s*(%|por cento)?/.exec(text);
-    if (number) return { kind: 'volume', value: Math.min(100, Number(number[1])) };
-    if (/\b(maximo|todo|tudo)\b/.test(text)) return { kind: 'volume', value: 100 };
-    return { kind: 'volume', delta: /\b(aumenta|aumentar|aumente|mais alto)\b/.test(text) ? 20 : -20 };
-  }
-
+  // 3) controles. "para"/"volta" sozinhos são de outros comandos (cancelar, voltar de tela): só com "música".
+  if ((musical || connected) && /^(repete|repetir|repita|toca de novo|tocar de novo|de novo)\b/.test(text)) return { kind: 'control', action: 'previous' };
   // Aceita qualquer jeito de falar: "muda a música", "troca de música", "passar para a próxima", "pula essa"…
   const nextWord = /\b(proxima|proximo video|outro video|outra musica|outra faixa|pula essa|pular essa|passa essa)\b/.test(text);
   const changeVerb = /\b(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)\b/.test(text);
@@ -81,5 +79,48 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
     if (/\b(continua|continuar|continue|despausa|despausar|retoma|retomar|volta a tocar|voltar a tocar)\b/.test(text) && (musical || /^(continua|continuar|continue|despausa|despausar|retoma|retomar|volta a tocar|voltar a tocar)$/.test(text))) return { kind: 'control', action: 'play' };
   }
 
+  return null;
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100,
+};
+const UNIT_WORDS: Record<string, number> = { um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9 };
+
+/** "volume em 30", "coloca o volume no máximo", "aumenta um pouco", "abaixa o som da música", "silencia"… */
+function parseVolume(text: string, musical: boolean, connected: boolean): MusicIntent | null {
+  const hasVolume = /\bvolume\b/.test(text);
+  const up = /\b(aumenta|aumentar|aumente|sobe|subir|suba|mais alto|mais forte)\b/.test(text);
+  const down = /\b(abaixa|abaixar|abaixe|baixa|baixar|baixe|diminui|diminuir|diminua|mais baixo|mais baixinho|baixinho|muito alto|alto demais)\b/.test(text);
+  const mute = /^(silencia|silenciar|silencie|muta|mutar|mute|tira o som|sem som)\b/.test(text);
+  // "som" sozinho também é volume quando fala de música ("abaixa o som da música")
+  const soundOfMusic = /\bsom\b/.test(text) && musical;
+  const otherDevice = /\b(tv|televisao|caixa|arduino|buzzer|bipe|campainha|alarme|ar condicionado|ventilador)\b/.test(text);
+  if (otherDevice && !musical) return null;
+  if (!(hasVolume || soundOfMusic || ((up || down) && (musical || connected)) || (mute && (musical || connected)))) return null;
+  if (!hasVolume && !soundOfMusic && !musical && !connected) return null;
+  if (mute) return { kind: 'volume', value: 0 };
+
+  const digits = /\b(\d{1,3})\s*(%|por cento)?/.exec(text);
+  let value: number | undefined = digits ? Number(digits[1]) : undefined;
+  if (value === undefined) {
+    const words = /\b(dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem)(?: e (um|dois|tres|quatro|cinco|seis|sete|oito|nove))?\b/.exec(text);
+    if (words) value = NUMBER_WORDS[words[1]] + (words[2] ? UNIT_WORDS[words[2]] : 0);
+  }
+  if (value !== undefined) {
+    // "aumenta 10" / "abaixa 20" (sem "para/em/no") = mudar tanto assim
+    const toLevel = /\b(para|pra|em|no|na|ate|a|pro)\s+(\d|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem)/.test(text);
+    if ((up || down) && !toLevel) {
+      return { kind: 'volume', delta: up ? Math.min(100, value) : -Math.min(100, value) };
+    }
+    return { kind: 'volume', value: Math.max(0, Math.min(100, value)) };
+  }
+  if (/\b(maximo|todo|tudo|no talo)\b/.test(text)) return { kind: 'volume', value: 100 };
+  if (/\bminimo\b/.test(text)) return { kind: 'volume', value: 10 };
+  if (/\b(metade|meio)\b/.test(text)) return { kind: 'volume', value: 50 };
+  const amount = /\b(pouco|pouquinho|tiquinho)\b/.test(text) ? 10 : /\b(bastante|muito|bem mais)\b/.test(text) ? 30 : 20;
+  if (up) return { kind: 'volume', delta: amount };
+  if (down) return { kind: 'volume', delta: -amount };
+  // só "volume" sem dizer quanto: não adivinha
   return null;
 }
