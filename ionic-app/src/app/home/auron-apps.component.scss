@@ -19,7 +19,7 @@
 .rb-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f59e0b; color: #1a1205; font-size: 16px; cursor: pointer; }
 .rb-btn + .rb-btn { background: #1d2d40; color: #e6eef6; }
 
-.body { flex: 1; min-height: 0; }
+.body { display: grid; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
 
 @media (max-width: 760px) {
   .tab { flex-direction: column; gap: 2px; min-width: 72px; height: 54px; padding: 0 6px; font-size: 0.72rem; }

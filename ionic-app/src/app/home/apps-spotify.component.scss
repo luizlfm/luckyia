@@ -43,7 +43,8 @@
 .row input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 21px; background: #050c14; color: #fff; }
 
 /* ---------- layout de 3 colunas ---------- */
-.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 10px; flex: 1; min-height: 0; }
+/* as 3 colunas ocupam a altura toda e cada uma rola por dentro */
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 10px; flex: 1; min-height: 0; }
 .lib, .content, .np { min-height: 0; border-radius: 14px; background: var(--bg); overflow-y: auto; scrollbar-width: thin; }
 
 .lib { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; }
@@ -86,6 +87,9 @@
 
 .fab { position: absolute; display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--g); color: #04130a; font-size: 20px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(8px); transition: opacity 0.18s, transform 0.18s; cursor: pointer; }
 
+.shelf-head { display: flex; align-items: baseline; justify-content: space-between; }
+.shelf-head .link { align-self: baseline; font-weight: 700; text-decoration: none; }
+.shelf-head .link:hover { color: #fff; text-decoration: underline; }
 .shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 12px; padding-bottom: 6px; overflow-x: auto; scrollbar-width: thin; }
 .card { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); cursor: pointer; transition: background 0.15s; }
 .card:hover { background: rgba(255, 255, 255, 0.09); }
@@ -168,7 +172,7 @@ input[type='range'] { width: 100%; height: 4px; margin: 0; accent-color: var(--g
 .q-item small { color: var(--muted); font-size: 0.72rem; }
 
 @media (max-width: 1250px) {
-  .layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .layout { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .np { grid-column: 1 / -1; display: grid; grid-template-columns: 120px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 16px; }
   .np-cover { grid-row: span 4; }
   .np > :not(.np-cover) { grid-column: 2; }
