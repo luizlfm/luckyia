@@ -1,0 +1,226 @@
+<section
+  class="panel wiring-panel"
+  [class.desktop]="isDesktop"
+  [class.mobile]="!isDesktop"
+  aria-labelledby="wiring-title"
+>
+  <div class="heading">
+    <div>
+      <p class="eyebrow">VALIDADOR DE CABOS</p>
+      <h2 id="wiring-title">LCD 16×2 por cores</h2>
+    </div>
+    <div class="badges">
+      <span class="progress" [class.done]="report.complete" title="Cabos conferidos por você">
+        Conferidos {{ report.confirmed }}/{{ report.required }}
+      </span>
+      <span class="progress" [class.done]="autoChecked === autoTotal" title="Pinos testados pelo Arduino">
+        Auto {{ autoChecked }}/{{ autoTotal }}
+      </span>
+    </div>
+  </div>
+
+  <ng-template #swatchesTpl let-pin>
+    <div class="swatches" role="group" [attr.aria-label]="'Cor do fio no pino ' + pin.pin">
+      @for (color of colors; track color.id) {
+        <button
+          type="button"
+          class="swatch"
+          [class.selected]="assignments[pin.pin] === color.id"
+          [style.background]="color.hex"
+          [attr.aria-label]="color.label"
+          [attr.aria-pressed]="assignments[pin.pin] === color.id"
+          [title]="color.label"
+          (click)="chooseColor(pin, color.id)"
+        ></button>
+      }
+    </div>
+  </ng-template>
+
+  <ng-template #autoTpl>
+    <div class="auto-check">
+      <button type="button" class="primary" [disabled]="autoRunning" (click)="runAutoCheck()">
+        {{ autoRunning ? 'Validando...' : 'Validar cabos automaticamente' }}
+      </button>
+      @if (autoMessage) {
+        <p class="auto-message" role="status">{{ autoMessage }}</p>
+      }
+      <p class="hint">
+        O Arduino liga e desliga cada pino de sinal e procura curto. Ele não detecta fio solto, e GND
+        e 5V só se conferem com o multímetro.
+      </p>
+    </div>
+  </ng-template>
+
+  <ng-template #summaryTpl>
+    @if (report.warnings.length) {
+      <div class="warnings" role="alert">
+        @for (warning of report.warnings; track warning) {
+          <p>⚠ {{ warning }}</p>
+        }
+      </div>
+    }
+
+    @if (report.notes.length) {
+      <div class="notes">
+        @for (note of report.notes; track note) {
+          <p>ℹ {{ note }}</p>
+        }
+      </div>
+    }
+
+    @if (report.groups.length) {
+      <div class="legend">
+        <p class="eyebrow">RESUMO POR COR</p>
+        @for (group of report.groups; track group.color.id) {
+          <div class="group" [class.ambiguous]="group.ambiguous">
+            <span class="dot" [style.background]="group.color.hex"></span>
+            <strong>{{ group.color.label }}</strong>
+            <span class="detail">
+              @for (pin of group.pins; track pin.pin; let last = $last) {
+                LCD {{ pin.pin }} → {{ pin.destination }}{{ last ? '' : ' · ' }}
+              }
+            </span>
+          </div>
+        }
+      </div>
+    }
+
+    <p class="result" [class.good]="report.complete" role="status">
+      {{
+        report.complete
+          ? 'Todos os cabos conferidos. Reconecte o USB.'
+          : 'Faltam ' + (report.required - report.confirmed) + ' cabos para conferir.'
+      }}
+    </p>
+
+    <button type="button" class="reset" (click)="reset()">Limpar painel</button>
+  </ng-template>
+
+  @if (isDesktop) {
+    <div class="web-layout">
+      <div class="web-main">
+        <p class="help">
+          Com o USB desconectado, escolha a cor do fio de cada número impresso no LCD, siga o destino
+          e marque “Conferido”.
+        </p>
+        <table class="pin-table">
+          <thead>
+            <tr>
+              <th>Pino</th>
+              <th>Sinal</th>
+              <th>Destino</th>
+              <th>Cor do fio</th>
+              <th>Arduino</th>
+              <th>Conferido</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (pin of pins; track pin.pin) {
+              <tr
+                [class.ok]="report.statuses[pin.pin] === 'ok'"
+                [class.error]="report.statuses[pin.pin] === 'error'"
+              >
+                <td><span class="pin-number">{{ pin.pin }}</span></td>
+                <td>
+                  <strong>{{ pin.name }}</strong>
+                  @if (pin.note) {
+                    <small>{{ pin.note }}</small>
+                  }
+                </td>
+                <td><b class="destination" [class.free]="!pin.connected">{{ pin.destination }}</b></td>
+                <td>
+                  <ng-container [ngTemplateOutlet]="swatchesTpl" [ngTemplateOutletContext]="{ $implicit: pin }" />
+                </td>
+                <td>
+                  <span
+                    class="auto-badge"
+                    [class.ok]="autoStatus[pin.pin] === 'ok'"
+                    [class.fail]="autoStatus[pin.pin] === 'fail'"
+                  >
+                    {{ autoLabel(pin) }}
+                  </span>
+                </td>
+                <td>
+                  @if (pin.connected) {
+                    <button
+                      type="button"
+                      class="confirm"
+                      [class.on]="confirmations[pin.pin]"
+                      [disabled]="!assignments[pin.pin]"
+                      (click)="toggleConfirmed(pin)"
+                    >
+                      {{ confirmations[pin.pin] ? '✓' : 'Marcar' }}
+                    </button>
+                  } @else {
+                    <span class="state">{{ statusLabel(pin) }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <aside class="web-side">
+        <ng-container [ngTemplateOutlet]="autoTpl" />
+        <ng-container [ngTemplateOutlet]="summaryTpl" />
+      </aside>
+    </div>
+  } @else {
+    <div class="mobile-layout">
+      <p class="help">
+        Com o USB desconectado, escolha a cor do fio em cada número do LCD. Depois siga o destino e
+        marque “Conferido”.
+      </p>
+
+      <ng-container [ngTemplateOutlet]="autoTpl" />
+
+      <ul class="pin-rows">
+        @for (pin of pins; track pin.pin) {
+          <li
+            [class.ok]="report.statuses[pin.pin] === 'ok'"
+            [class.error]="report.statuses[pin.pin] === 'error'"
+          >
+            <div class="pin-info">
+              <span class="pin-number">{{ pin.pin }}</span>
+              <div>
+                <strong>{{ pin.name }}</strong>
+                <span class="arrow">→</span>
+                <b class="destination" [class.free]="!pin.connected">{{ pin.destination }}</b>
+                @if (pin.note) {
+                  <small>{{ pin.note }}</small>
+                }
+              </div>
+              <span class="state">{{ statusLabel(pin) }}</span>
+            </div>
+
+            <ng-container [ngTemplateOutlet]="swatchesTpl" [ngTemplateOutletContext]="{ $implicit: pin }" />
+
+            @if (pin.connected) {
+              <div class="row-actions">
+                <span
+                  class="auto-badge"
+                  [class.ok]="autoStatus[pin.pin] === 'ok'"
+                  [class.fail]="autoStatus[pin.pin] === 'fail'"
+                >
+                  {{ autoLabel(pin) }}
+                </span>
+                <button
+                  type="button"
+                  class="confirm"
+                  [class.on]="confirmations[pin.pin]"
+                  [disabled]="!assignments[pin.pin]"
+                  (click)="toggleConfirmed(pin)"
+                >
+                  {{ confirmations[pin.pin] ? '✓ Conferido' : 'Marcar conferido' }}
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      <ng-container [ngTemplateOutlet]="summaryTpl" />
+    </div>
+  }
+</section>

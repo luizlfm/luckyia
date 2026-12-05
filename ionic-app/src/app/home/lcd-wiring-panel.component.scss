@@ -1,0 +1,412 @@
+:host {
+  display: block;
+}
+
+.panel {
+  margin: 14px 0;
+  padding: 20px;
+  border: 1px solid rgba(0, 210, 255, 0.24);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(17, 29, 46, 0.96), rgba(8, 15, 27, 0.98));
+  color: #f3f8ff;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  h2 {
+    margin: 4px 0 0;
+    font-size: 1.24rem;
+    font-weight: 650;
+  }
+}
+
+.eyebrow {
+  margin: 0;
+  color: #00d2ff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.help {
+  color: #a7b6c8;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.progress {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 210, 255, 0.12);
+  color: #00d2ff;
+  font-weight: 700;
+
+  &.done {
+    background: rgba(105, 239, 170, 0.18);
+    color: #69efaa;
+  }
+}
+
+.pin-rows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: rgba(2, 8, 17, 0.6);
+
+    &.ok {
+      border-color: rgba(105, 239, 170, 0.55);
+    }
+
+    &.error {
+      border-color: rgba(255, 99, 99, 0.8);
+    }
+  }
+}
+
+.pin-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  small {
+    display: block;
+    margin-top: 3px;
+    color: #8193a6;
+  }
+}
+
+.pin-number {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #00c8f2;
+  color: #06121c;
+  font-weight: 800;
+}
+
+.arrow {
+  margin: 0 6px;
+  color: #8193a6;
+}
+
+.destination {
+  color: #69efaa;
+
+  &.free {
+    color: #8193a6;
+  }
+}
+
+.state {
+  color: #a7b6c8;
+  font-size: 0.75rem;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.swatch {
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+
+  &.selected {
+    border-color: #fff;
+    box-shadow: 0 0 0 3px #00d2ff;
+  }
+}
+
+.confirm,
+.reset {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 210, 255, 0.5);
+  border-radius: 10px;
+  background: transparent;
+  color: #00d2ff;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &.on {
+    background: rgba(105, 239, 170, 0.18);
+    border-color: #69efaa;
+    color: #69efaa;
+  }
+}
+
+.reset {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.warnings {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 99, 99, 0.12);
+  color: #ffb4b4;
+  font-size: 0.85rem;
+
+  p {
+    margin: 4px 0;
+  }
+}
+
+.notes {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 210, 122, 0.1);
+  color: #ffd27a;
+  font-size: 0.82rem;
+
+  p {
+    margin: 4px 0;
+  }
+}
+
+.legend {
+  margin-top: 16px;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 210, 255, 0.07);
+
+  &.ambiguous {
+    background: rgba(255, 99, 99, 0.14);
+  }
+
+  .dot {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+  }
+
+  .detail {
+    color: #a7b6c8;
+    font-size: 0.82rem;
+  }
+}
+
+.result {
+  margin: 14px 0 0;
+  color: #ffd27a;
+  font-weight: 600;
+
+  &.good {
+    color: #69efaa;
+  }
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.progress {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.auto-check {
+  margin: 0 0 14px;
+
+  .primary {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: #00d2ff;
+    color: #04121c;
+    font-weight: 800;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+  }
+
+  .auto-message {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(0, 210, 255, 0.1);
+    color: #d6f6ff;
+    font-size: 0.86rem;
+  }
+
+  .hint {
+    margin: 8px 0 0;
+    color: #8193a6;
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+}
+
+.auto-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #a7b6c8;
+  font-size: 0.74rem;
+  font-weight: 700;
+
+  &.ok {
+    background: rgba(105, 239, 170, 0.18);
+    color: #69efaa;
+  }
+
+  &.fail {
+    background: rgba(255, 99, 99, 0.2);
+    color: #ff9a9a;
+  }
+}
+
+// Layout celular: cartões grandes, alvos de toque de 40px e ações em linha.
+.mobile-layout {
+  .swatch {
+    width: 36px;
+    height: 36px;
+  }
+
+  .row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .confirm {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+// Layout web: tabela densa à esquerda e painel de resultado fixo à direita.
+.web-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  > * {
+    min-width: 0;
+    overflow-x: auto;
+  }
+}
+
+.web-side {
+  order: -1;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: rgba(2, 8, 17, 0.55);
+}
+
+.pin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+
+  th {
+    padding: 4px 10px;
+    color: #8193a6;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  td {
+    padding: 8px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(2, 8, 17, 0.6);
+    vertical-align: middle;
+
+    &:first-child {
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px 0 0 12px;
+    }
+
+    &:last-child {
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0 12px 12px 0;
+    }
+  }
+
+  tr.ok td {
+    border-color: rgba(105, 239, 170, 0.45);
+  }
+
+  tr.error td {
+    border-color: rgba(255, 99, 99, 0.8);
+  }
+
+  small {
+    display: block;
+    max-width: 220px;
+    margin-top: 2px;
+    color: #8193a6;
+    font-size: 0.72rem;
+  }
+
+  .swatches {
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin: 0;
+  }
+
+  .swatch {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+
+  .confirm {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+}

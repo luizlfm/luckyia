@@ -1,0 +1,52 @@
+<section class="panel" aria-labelledby="temperature-title">
+  <p class="eyebrow">TEMPERATURA E UMIDADE</p>
+  <h2 id="temperature-title">Sensor DHT11</h2>
+  <div class="split">
+    <div>
+      <p class="status" role="status" [class.good]="state === 'ok'" [class.bad]="state === 'error'">{{ message }}</p>
+      <button type="button" class="test-button" [disabled]="testing" (click)="testSensor()">
+        {{ testing ? 'Testando...' : 'Testar sensor' }}
+      </button>
+      @if (testMessage) {
+        <p class="status" role="status" [class.good]="testState === 'ok'" [class.bad]="testState === 'error'">{{ testMessage }}</p>
+      }
+      <div class="readings">
+        <div><span>Temperatura</span><strong>{{ temperature === null ? '--' : (temperature | number: '1.0-1') }} <small>°C</small></strong></div>
+        <div><span>Umidade do ar</span><strong>{{ humidity === null ? '--' : (humidity | number: '1.0-1') }} <small>%</small></strong></div>
+      </div>
+      <p class="help">A leitura é atualizada aproximadamente a cada 3 segundos. O DHT11 mede o ar; não mergulhe o sensor na água.</p>
+    </div>
+    <div class="wiring">
+      <h3>Como ligar o DHT11 de 4 pinos</h3>
+      <p class="help">Desligue o USB antes de montar. Olhe a <strong>frente com grade</strong>, com os pinos apontados para baixo. Na foto, o texto está no verso: vire o sensor para ver a grade.</p>
+      <svg viewBox="0 0 450 390" role="img" aria-label="DHT11 visto pela frente com grade e pinos para baixo. Pino 1 conectado ao 5V, pino 2 ao D7, pino 3 sem ligação e pino 4 ao GND. Resistor de 10 kilo-ohms entre os fios do pino 1 e do pino 2, em qualquer sentido.">
+        <rect x="35" y="15" width="380" height="105" rx="12" fill="#07539a" stroke="#61c9f3" stroke-width="2" />
+        <text x="225" y="42" text-anchor="middle" class="svg-title">DHT11 · FRENTE COM GRADE</text>
+        <path d="M85 65h280 M85 76h280 M85 87h280 M85 98h280" stroke="#bce8ff" stroke-width="3" />
+        <text x="75" y="145" text-anchor="middle">1</text>
+        <text x="175" y="145" text-anchor="middle">2</text>
+        <text x="275" y="145" text-anchor="middle">3</text>
+        <text x="375" y="145" text-anchor="middle">4</text>
+        <path d="M75 120v180" stroke="#ef5350" stroke-width="4" />
+        <path d="M175 120v180" stroke="#ffca55" stroke-width="4" />
+        <path d="M275 120v38" stroke="#aab7c5" stroke-width="4" />
+        <path d="M375 120v180" stroke="#aab7c5" stroke-width="4" />
+        <text x="275" y="179" text-anchor="middle" class="svg-small">SEM FIO</text>
+        <path d="M75 200h22 M153 200h22" stroke="#f3f8ff" stroke-width="3" />
+        <rect x="97" y="189" width="56" height="22" rx="6" fill="#ddbd89" stroke="#fff" />
+        <text x="125" y="205" text-anchor="middle" class="resistor-label">10 kΩ</text>
+        <circle cx="75" cy="200" r="5" fill="#f3f8ff" />
+        <circle cx="175" cy="200" r="5" fill="#f3f8ff" />
+        <text x="125" y="236" text-anchor="middle" class="svg-small">qualquer lado</text>
+        <rect x="35" y="300" width="380" height="75" rx="12" fill="#0b4f52" stroke="#26c6a6" stroke-width="2" />
+        <text x="75" y="324" text-anchor="middle">5V</text>
+        <text x="175" y="324" text-anchor="middle">D7</text>
+        <text x="375" y="324" text-anchor="middle">GND</text>
+        <text x="225" y="355" text-anchor="middle" class="svg-title">ARDUINO UNO</text>
+      </svg>
+      <p class="help"><strong>Resistor de 10 kΩ:</strong> uma ponta no mesmo ponto do pino 1 e fio 5V; a outra no mesmo ponto do pino 2 e fio D7. Ele pode ser ligado em qualquer sentido. O pino 3 fica sem ligação.</p>
+      <p class="warning">Confirme o valor do seu resistor antes de ligá-lo: as faixas informadas podem ser lidas nos dois sentidos.</p>
+      <p class="warning">Nunca conecte 12 V a esse sensor ou aos pinos do Arduino. Confira a posição antes de ligar.</p>
+    </div>
+  </div>
+</section>

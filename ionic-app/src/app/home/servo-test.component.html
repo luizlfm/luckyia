@@ -1,0 +1,39 @@
+<section class="panel" aria-labelledby="servo-title">
+  <p class="eyebrow">SERVO</p>
+  <h2 id="servo-title">Micro servo SG90</h2>
+
+  <div class="split"><div class="side">
+  <div class="verdict" [class.good]="tone === 'good'" [class.bad]="tone === 'bad'" role="status">{{ message }}</div>
+
+  <button type="button" class="primary" (click)="test()">Testar o servo</button>
+  </div><div class="side">
+  <div class="block">
+    <h3>Ligação</h3>
+    <svg viewBox="0 0 460 230" role="img" aria-label="Ligação do servo SG90 no Arduino">
+      <rect class="board servo" x="10" y="40" width="130" height="150" rx="12" />
+      <text class="title" x="75" y="68">Servo SG90</text>
+      <circle class="dot" cx="130" cy="105" r="5" fill="#ffa726" />
+      <circle class="dot" cx="130" cy="135" r="5" fill="#ef5350" />
+      <circle class="dot" cx="130" cy="165" r="5" fill="#8d6e63" />
+      <text class="pin" x="20" y="110">Laranja = sinal</text>
+      <text class="pin" x="20" y="140">Vermelho = +5V</text>
+      <text class="pin" x="20" y="170">Marrom = GND</text>
+
+      <rect class="board uno" x="320" y="40" width="130" height="150" rx="12" />
+      <text class="title" x="385" y="68">Arduino Uno</text>
+      <circle class="dot" cx="330" cy="105" r="5" />
+      <circle class="dot" cx="330" cy="135" r="5" />
+      <circle class="dot" cx="330" cy="165" r="5" />
+      <text class="pin" x="342" y="110">D6</text>
+      <text class="pin" x="342" y="140">5V</text>
+      <text class="pin" x="342" y="170">GND</text>
+
+      <line x1="135" y1="105" x2="325" y2="105" stroke="#ffa726" stroke-width="3" />
+      <line x1="135" y1="135" x2="325" y2="135" stroke="#ef5350" stroke-width="3" />
+      <line x1="135" y1="165" x2="325" y2="165" stroke="#8d6e63" stroke-width="3" />
+    </svg>
+    <p class="help">Fios do servo: marrom/preto = GND, vermelho = 5V, laranja/amarelo = sinal. Se a ponta do servo for fêmea, encaixe direto nos pinos do Arduino ou use fios macho.</p>
+    <p class="warn">Mantenha o braço livre para girar. No programa central, cada toque alterna a posição da trava.</p>
+  </div>
+  </div></div>
+</section>

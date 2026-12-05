@@ -1,0 +1,72 @@
+/*
+ * App Global CSS
+ * ----------------------------------------------------------------------------
+ * Put style rules here that you want to apply globally. These styles are for
+ * the entire app and not just one component. Additionally, this file can be
+ * used as an entry point to import other CSS/Sass files to be included in the
+ * output CSS.
+ * For more information on global stylesheets, visit the documentation:
+ * https://ionicframework.com/docs/layout/global-stylesheets
+ */
+
+@use './app/home/home.page';
+
+/* Core CSS required for Ionic components to work properly */
+@import "@ionic/angular/css/core.css";
+
+/* Basic CSS for apps built with Ionic */
+@import "@ionic/angular/css/normalize.css";
+@import "@ionic/angular/css/structure.css";
+@import "@ionic/angular/css/typography.css";
+@import "@ionic/angular/css/display.css";
+
+/* Optional CSS utils that can be commented out */
+@import "@ionic/angular/css/padding.css";
+@import "@ionic/angular/css/float-elements.css";
+@import "@ionic/angular/css/text-alignment.css";
+@import "@ionic/angular/css/text-transformation.css";
+@import "@ionic/angular/css/flex-utils.css";
+
+/**
+ * Ionic Dark Mode
+ * -----------------------------------------------------
+ * For more info, please see:
+ * https://ionicframework.com/docs/theming/dark-mode
+ */
+
+/* @import "@ionic/angular/css/palettes/dark.always.css"; */
+/* @import "@ionic/angular/css/palettes/dark.class.css"; */
+@import "@ionic/angular/css/palettes/dark.system.css";
+
+.camera-monitor .camera-connection { display: grid; gap: 10px; padding: 11px 12px; border: 1px solid rgba(133, 154, 177, 0.15); border-radius: 5px; background: #0c1420; }
+.camera-monitor .connection-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.camera-monitor .connection-state { display: flex; align-items: center; gap: 7px; color: #e0ad5b; font-size: 0.78rem; }
+.camera-monitor .connection-state i { width: 7px; height: 7px; border-radius: 50%; background: #e0ad5b; }
+.camera-monitor .connection-state.online { color: #55d5a1; }
+.camera-monitor .connection-state.online i { background: #42d69b; }
+.camera-monitor .connect-toggle,
+.camera-monitor .camera-config button { min-height: 34px; padding: 0 12px; border: 1px solid rgba(53, 142, 220, 0.35); border-radius: 4px; background: rgba(37, 97, 158, 0.18); color: #a9d2f3; font: 600 0.78rem 'DM Sans', sans-serif; cursor: pointer; }
+.camera-monitor .camera-config { display: grid; grid-template-columns: repeat(5, minmax(100px, 1fr)) auto; align-items: end; gap: 9px; }
+.camera-monitor .camera-config label { display: grid; gap: 5px; color: #9cabbc; font-size: 0.72rem; }
+.camera-monitor .camera-config input,
+.camera-monitor .camera-config select { box-sizing: border-box; width: 100%; min-width: 0; height: 35px; padding: 0 8px; border: 1px solid rgba(133, 154, 177, 0.2); border-radius: 4px; background: #08111c; color: #e5edf5; font: 0.78rem 'DM Sans', sans-serif; }
+.camera-monitor .password-input { position: relative; display: flex; align-items: center; }
+.camera-monitor .camera-config .password-input input { padding-right: 36px; }
+.camera-monitor .camera-config .password-toggle { position: absolute; right: 3px; display: grid; place-items: center; width: 30px; min-height: 29px; padding: 0; border: 0; background: transparent; color: #9aabbd; font-size: 17px; }
+.camera-monitor .camera-config button:disabled { opacity: 0.5; cursor: not-allowed; }
+.camera-monitor .config-note,
+.camera-monitor .connection-message { grid-column: 1 / -1; margin: 0; color: #8799ac; font-size: 0.7rem; line-height: 1.45; }
+.camera-monitor .connection-message { color: #e2b564; }
+.camera-monitor .connection-message code { color: #c7d7e8; }
+
+@media (max-width: 900px) {
+	.camera-monitor .camera-config { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+	.camera-monitor .camera-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.camera-monitor .camera-config button { grid-column: 1 / -1; }
+}
+
+/* Mapas (rota no chat do LUCKY IA) */
+@import 'leaflet/dist/leaflet';

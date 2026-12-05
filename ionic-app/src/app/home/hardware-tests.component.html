@@ -1,0 +1,138 @@
+<section class="panel hardware-tests" aria-labelledby="hardware-title">
+  <div class="heading">
+    <div>
+      <p class="eyebrow">TESTES DO HARDWARE</p>
+      <h2 id="hardware-title">Arduino + LCD 16×2</h2>
+    </div>
+  </div>
+
+  <p class="verdict" [class.good]="verdict.tone === 'good'" [class.bad]="verdict.tone === 'bad'" role="status">
+    {{ verdict.text }}
+  </p>
+
+  <button type="button" class="run-all master" [disabled]="busy" (click)="runMaster()">
+    {{ busy ? 'Executando...' : 'TESTE MASTER (tudo automático)' }}
+  </button>
+
+  @if (masterReport.length) {
+    <div class="block master-report">
+      <p class="eyebrow">RELATÓRIO MASTER</p>
+      @for (item of masterReport; track item.label) {
+        <div class="report-row" [class.ok]="item.ok === true" [class.fail]="item.ok === false">
+          <span class="mark">{{ item.ok === true ? '✔' : item.ok === false ? '✘' : '?' }}</span>
+          <div>
+            <strong>{{ item.label }}</strong>
+            <small>{{ item.detail }}</small>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <button type="button" class="run-all" [disabled]="busy" (click)="runAll()">
+    {{ busy ? 'Executando...' : 'Executar testes rápidos (sem pulsos)' }}
+  </button>
+
+  <ul class="tests">
+    @for (name of testNames; track name) {
+      <li [class]="states[name]">
+        <div>
+          <strong>{{ tests[name].label }}</strong>
+          <small>{{ messages[name] || stateLabel(name) }}</small>
+        </div>
+        <span class="badge">{{ stateLabel(name) }}</span>
+        <button type="button" [disabled]="busy" (click)="run(name)">
+          {{ states[name] === 'running' ? 'Executando...' : 'Executar' }}
+        </button>
+      </li>
+    }
+  </ul>
+
+  <div class="questions block">
+    <p class="eyebrow">PERGUNTAS</p>
+    <p>O texto “LUCKY OK” apareceu no LCD?</p>
+    <div class="answers">
+      <button type="button" [class.on]="textAnswer === 'yes'" (click)="answer('text', 'yes')">Sim</button>
+      <button type="button" [class.off]="textAnswer === 'no'" (click)="answer('text', 'no')">Não</button>
+    </div>
+    <p>A luz de fundo do LCD acendeu?</p>
+    <div class="answers">
+      <button type="button" [class.on]="backlightAnswer === 'yes'" (click)="answer('backlight', 'yes')">Sim</button>
+      <button type="button" [class.off]="backlightAnswer === 'no'" (click)="answer('backlight', 'no')">Não</button>
+    </div>
+  </div>
+
+  <div class="contrast block">
+    <p class="eyebrow">CONTRASTE</p>
+    <p>Nível {{ contrast }} (0 = mais escuro, 9 = mais claro)</p>
+    <div class="answers">
+      <button type="button" [disabled]="busy || contrast <= 0" (click)="setContrast(contrast - 1)">−</button>
+      <input
+        type="range"
+        min="0"
+        max="9"
+        step="1"
+        [value]="contrast"
+        aria-label="Contraste do LCD"
+        (change)="onSlider($event)"
+      />
+      <button type="button" [disabled]="busy || contrast >= 9" (click)="setContrast(contrast + 1)">+</button>
+    </div>
+    @if (contrastMessage) {
+      <small>{{ contrastMessage }}</small>
+    }
+  </div>
+
+  <div class="scan block">
+    <p class="eyebrow">REINICIAR O LCD (reset por software)</p>
+    <p>
+      Liga o VDD (pino 2 do LCD) ao pino <strong>D2</strong> do Arduino, em vez do 5V. O botão desliga o
+      LCD por 1,5 s, religa e reenvia o texto. A luz de fundo (A e K) continua no 5V.
+    </p>
+    <div class="answers">
+      <button type="button" (click)="scanCommand('reset')">Reiniciar LCD</button>
+    </div>
+  </div>
+
+  <div class="scan block">
+    <p class="eyebrow">RESPOSTA DO LCD</p>
+    <p>
+      Tire o RW (pino 5 do LCD) do GND e ligue no pino <strong>A2</strong> do Arduino. O Arduino pergunta
+      ao LCD onde está o cursor: se ele responder, o módulo está vivo. Depois do teste, rode a varredura.
+    </p>
+    <div class="answers">
+      <button type="button" (click)="scanCommand('busy')">Testar resposta do LCD</button>
+    </div>
+  </div>
+
+  <div class="scan block">
+    <p class="eyebrow">VARREDURA DE FIOS</p>
+    <p>
+      O Arduino testa as 720 ordens possíveis dos 6 fios de sinal (cerca de 1 s cada). Quando o texto “LUCKY #…” aparecer
+      no LCD, toque em “Apareceu texto”; use Anterior/Próxima até o texto ficar nítido.
+    </p>
+    <div class="answers">
+      <button type="button" (click)="scanCommand('scan')">Iniciar</button>
+      <button type="button" (click)="scanCommand('stopscan')">Apareceu texto</button>
+      <button type="button" (click)="scanCommand('prev')">Anterior</button>
+      <button type="button" (click)="scanCommand('next')">Próxima</button>
+    </div>
+    @if (scanMessage) {
+      <small>{{ scanMessage }}</small>
+    }
+  </div>
+
+  @if (log.length) {
+    <div class="log block">
+      <p class="eyebrow">RETORNO DO ARDUINO</p>
+      @for (line of log; track $index) {
+        <p>{{ line }}</p>
+      }
+    </div>
+  }
+
+  <p class="note">
+    Os pulsos colocam cada pino em 5 V por 2 segundos; meça no pino do LCD indicado contra o GND.
+    O app não mede tensão: o resultado “OK” só confirma que o Arduino executou o teste.
+  </p>
+</section>

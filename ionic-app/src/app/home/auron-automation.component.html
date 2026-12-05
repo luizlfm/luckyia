@@ -1,0 +1,322 @@
+<section class="automation">
+  <header class="auto-head">
+    <div>
+      <p class="eyebrow">AUTOMAÇÃO</p>
+      <h1>Cenas e comandos do LUCKY</h1>
+      <p class="subtitle">Crie cenas com várias ações e ensine frases novas. Fale “Lucky, modo cinema” ou use os botões.</p>
+    </div>
+    <div class="head-side">
+      @if (smartLifeOn) {
+        <button type="button" class="ghost sync-btn" [disabled]="syncing" (click)="syncSmartLife()" title="Busca no app Smart Life: cenas novas, renomeadas e apagadas"><ion-icon name="sync-outline" [class.spin]="syncing" aria-hidden="true"></ion-icon>{{ syncing ? 'Sincronizando…' : 'Sincronizar Smart Life' }}</button>
+      }
+      <span class="save-state" [attr.data-state]="saveState">
+        @switch (saveState) {
+          @case ('saving') { <ion-icon name="sync-outline" aria-hidden="true"></ion-icon>Salvando… }
+          @case ('saved') { <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>Salvo }
+          @case ('error') { <ion-icon name="alert-circle" aria-hidden="true"></ion-icon>Não salvou (ponte offline) }
+          @default { <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>Salva sozinho }
+        }
+      </span>
+      <div class="per-row" role="group" aria-label="Cards por linha"><span>Por linha</span>
+        @for (option of perRowOptions; track option) { <button type="button" [class.selected]="perRow === option" [title]="option ? option + ' cards por linha' : 'Automático (ajusta à tela)'" (click)="setPerRow(option)">{{ option || 'Auto' }}</button> }
+      </div>
+    </div>
+  </header>
+
+  @if (isExample) {
+    <p class="example-note"><ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>Estes são exemplos para começar. Edite à vontade — ao mudar qualquer coisa, eles passam a ser seus.</p>
+  }
+
+  @if (syncNote) { <p class="sync-note"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ syncNote }}</p> }
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" [class.selected]="view === 'scenes'" [attr.aria-selected]="view === 'scenes'" (click)="view = 'scenes'"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>Cenas <span>{{ file.scenes.length }}</span></button>
+    <button type="button" role="tab" [class.selected]="view === 'commands'" [attr.aria-selected]="view === 'commands'" (click)="view = 'commands'"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>Comandos de voz <span>{{ file.commands.length }}</span></button>
+  </nav>
+
+  <!-- ===================== CENAS (cards de tamanho padrão) ===================== -->
+  @if (view === 'scenes') {
+    <div class="group-bar">
+      <div class="group-chips" role="tablist" aria-label="Grupos de cenas">
+        <button type="button" role="tab" [class.selected]="!groupFilter" (click)="groupFilter = ''">Todas <span>{{ file.scenes.length }}</span></button>
+        @for (g of sceneGroups; track g.name) { <button type="button" role="tab" [class.selected]="groupFilter === g.name" (click)="groupFilter = g.name"><ion-icon name="folder-outline" aria-hidden="true"></ion-icon>{{ g.name }} <span>{{ g.count }}</span></button> }
+        @if (sceneGroups.length && ungroupedCount) { <button type="button" role="tab" [class.selected]="groupFilter === '__none'" (click)="groupFilter = '__none'">Sem grupo <span>{{ ungroupedCount }}</span></button> }
+      </div>
+      @if (ungroupedCount) { <button type="button" class="ghost organize" (click)="organizeByRoom()" title="Agrupa pelo cômodo que aparece no nome da cena"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>Organizar por cômodo</button> }
+    </div>
+    <div class="scene-grid" [class.set-cols]="perRow > 0" [class.dense]="perRow >= 5" [style.--cols]="perRow || null">
+      @for (scene of visibleScenes; track scene.id) {
+        <article class="scene-card" [class.ran]="ranId === scene.id">
+          <div class="scene-top">
+            <span class="scene-icon"><ion-icon [name]="scene.icon" aria-hidden="true"></ion-icon><b class="num" [title]="'Diga: editar cena ' + sceneNumber(scene)">{{ sceneNumber(scene) }}</b></span>
+            <div class="scene-title">
+              <h3 [title]="scene.name">{{ scene.name }}</h3>
+              <small>@if (scene.group) { <b class="group-tag">{{ scene.group }}</b> · }{{ scene.actions.length }} {{ scene.actions.length === 1 ? 'ação' : 'ações' }}@if (needsConfirmation(scene)) { · <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon> confirma }</small>
+            </div>
+            <button type="button" class="run" [title]="'Executar ' + scene.name" (click)="runScene(scene)"><ion-icon [name]="ranId === scene.id ? 'checkmark' : 'play'" aria-hidden="true"></ion-icon>{{ ranId === scene.id ? 'Enviado' : 'Executar' }}</button>
+          </div>
+          <ol class="action-preview">
+            @for (action of scene.actions.slice(0, 4); track $index) { <li><ion-icon [name]="actionIcon(action.type)" aria-hidden="true"></ion-icon><span>{{ actionLabel(action) }}</span></li> }
+            @if (scene.actions.length > 4) { <li class="more">+{{ scene.actions.length - 4 }} {{ scene.actions.length - 4 === 1 ? 'ação' : 'ações' }}</li> }
+          </ol>
+          <div class="say-chips">
+            <span class="say">“Lucky, modo {{ scene.name.toLowerCase() }}”</span>
+            @for (phrase of scene.phrases; track phrase) { <span class="say">“{{ phrase }}”</span> }
+          </div>
+          <div class="card-actions">
+            <button type="button" class="run-bar" [title]="'Executar ' + scene.name" (click)="runScene(scene)"><ion-icon [name]="ranId === scene.id ? 'checkmark' : 'play'" aria-hidden="true"></ion-icon>{{ ranId === scene.id ? 'Enviado' : 'Executar' }}</button>
+            <button type="button" class="link" (click)="editScene(scene)" title="Editar"><ion-icon name="create-outline" aria-hidden="true"></ion-icon><span>Editar</span></button>
+            <button type="button" class="link" (click)="duplicateScene(scene)" title="Duplicar"><ion-icon name="copy-outline" aria-hidden="true"></ion-icon><span>Duplicar</span></button>
+            <button type="button" class="link danger" (click)="deleteScene(scene)" title="Excluir"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon><span>Excluir</span></button>
+          </div>
+        </article>
+      }
+      <button type="button" class="new-card" (click)="newScene()"><ion-icon name="add-circle-outline" aria-hidden="true"></ion-icon><strong>Nova cena</strong><small>Junte luz, sons, porta, câmeras, alertas e falas</small></button>
+    </div>
+  }
+
+  <!-- ===================== COMANDOS ===================== -->
+  @if (view === 'commands') {
+    <div class="command-list">
+      @for (command of file.commands; track command.id) {
+        <article class="command">
+          <div class="command-says">
+            @for (phrase of command.phrases; track phrase) { <span class="say">“Lucky, {{ phrase }}”</span> }
+            @if (!command.phrases.length) { <span class="say empty">sem frase ainda</span> }
+          </div>
+          <ion-icon class="arrow" name="arrow-forward" aria-hidden="true"></ion-icon>
+          <div class="command-reply">
+            <p>{{ command.reply || '(sem resposta)' }}</p>
+            @if (command.sceneId) { <small><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>executa a cena {{ sceneName(command.sceneId) }}</small> }
+          </div>
+          <div class="card-actions">
+            <button type="button" class="link" (click)="editCommand(command)"><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Editar</button>
+            <button type="button" class="link danger" aria-label="Excluir comando" (click)="deleteCommand(command)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon></button>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty">Nenhum comando ainda.</p>
+      }
+      <button type="button" class="new-card wide" (click)="newCommand()"><ion-icon name="add-circle-outline" aria-hidden="true"></ion-icon><strong>Novo comando de voz</strong><small>Uma frase sua → a resposta que você quiser</small></button>
+    </div>
+  }
+
+  <!-- ===================== MODAL: EDITAR CENA ===================== -->
+  @if (editingScene; as scene) {
+    <div class="scrim" (click)="closeEditor()">
+      <section class="modal" role="dialog" aria-modal="true" [attr.aria-label]="'Editar cena ' + scene.name" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <span class="scene-icon"><ion-icon [name]="scene.icon" aria-hidden="true"></ion-icon></span>
+          <div><h2>Editar cena</h2><small>Tudo salva sozinho</small></div>
+          <button type="button" class="run" (click)="runScene(scene)"><ion-icon name="play" aria-hidden="true"></ion-icon>Testar</button>
+          <button type="button" class="close" aria-label="Fechar" (click)="closeEditor()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+
+        <div class="modal-body">
+          <div class="cols">
+            <label class="field">Nome da cena
+              <input type="text" maxlength="30" [(ngModel)]="scene.name" (ngModelChange)="changed()" />
+            </label>
+            <div class="field">Ícone
+              <div class="icon-grid">
+                @for (icon of icons; track icon) {
+                  <button type="button" [class.selected]="scene.icon === icon" [attr.aria-label]="icon" (click)="scene.icon = icon; changed()"><ion-icon [name]="icon" aria-hidden="true"></ion-icon></button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="field">Ações (executadas em ordem)
+            <ol class="action-list">
+              @for (action of scene.actions; track $index; let i = $index) {
+                <li>
+                  <span class="step">{{ i + 1 }}</span>
+                  <ion-icon class="a-icon" [name]="actionIcon(action.type)" aria-hidden="true"></ion-icon>
+                  <span class="a-name">{{ actionLabel(action).split(':')[0] }}</span>
+                  @switch (actionParam(action.type)) {
+                    @case ('sound') {
+                      <select [(ngModel)]="action.value" (ngModelChange)="changed()" aria-label="Som">
+                        @for (name of soundNames; track $index) { <option [ngValue]="$index">{{ $index + 1 }}. {{ name }}</option> }
+                      </select>
+                    }
+                    @case ('volume') {
+                      <select [(ngModel)]="action.value" (ngModelChange)="changed()" aria-label="Volume">
+                        @for (level of [1, 2, 3, 4, 5]; track level) { <option [ngValue]="level">{{ level }} de 5</option> }
+                      </select>
+                    }
+                    @case ('seconds') {
+                      <span class="inline"><input type="number" min="1" max="60" [(ngModel)]="action.value" (ngModelChange)="changed()" aria-label="Segundos" /> s</span>
+                    }
+                    @case ('camera') {
+                      <select [(ngModel)]="action.value" (ngModelChange)="changed()" aria-label="Câmera">
+                        @for (camera of cameraOptions; track camera.channel) { <option [ngValue]="camera.channel">{{ camera.label }}</option> }
+                      </select>
+                    }
+                    @case ('layout') {
+                      <select [(ngModel)]="action.value" (ngModelChange)="changed()" aria-label="Mosaico">
+                        @for (layout of layouts; track layout.value) { <option [ngValue]="layout.value">{{ layout.label }}</option> }
+                      </select>
+                    }
+                    @case ('mark') {
+                      <select [(ngModel)]="action.text" (ngModelChange)="changed()" aria-label="Marcação">
+                        @for (mode of markModes; track mode.id) { <option [ngValue]="mode.id">{{ mode.label }}</option> }
+                      </select>
+                    }
+                    @case ('screen') {
+                      <select [(ngModel)]="action.text" (ngModelChange)="changed()" aria-label="Tela">
+                        @for (screen of screens; track screen.id) { <option [ngValue]="screen.id">{{ screen.label }}</option> }
+                      </select>
+                    }
+                    @case ('button') {
+                      <select [ngModel]="splitButton(action.text).screen" (ngModelChange)="action.text = joinButton($event, splitButton(action.text).label); changed()" aria-label="Tela do botão">
+                        @for (screen of screens; track screen.id) { <option [ngValue]="screen.id">{{ screen.label }}</option> }
+                      </select>
+                      <input class="grow" type="text" maxlength="60" [ngModel]="splitButton(action.text).label" (ngModelChange)="action.text = joinButton(splitButton(action.text).screen, $event); changed()" placeholder="Texto do botão (ex.: Testar chip)" aria-label="Texto do botão" />
+                    }
+                    @case ('tuyaScene') {
+                      <select [ngModel]="action.text" (ngModelChange)="action.text = $event; changed()" aria-label="Cena do Smart Life">
+                        <option [ngValue]="''">Escolha a cena…</option>
+                        @for (item of tuyaScenes; track item.id) { <option [ngValue]="item.homeId + '|' + item.id + '|' + item.name">{{ item.name }}</option> }
+                      </select>
+                      @if (!tuyaScenes.length) { <span class="hint">Conecte o Smart Life em Dispositivos</span> }
+                    }
+                    @case ('deviceControl') {
+                      <select [ngModel]="(action.text ?? '').split('|')[0]" (ngModelChange)="setLocalDevice(action, $event, null)" aria-label="Dispositivo">
+                        <option [ngValue]="''">Escolha o dispositivo…</option>
+                        @for (item of localDevices; track item.id) { <option [ngValue]="item.id">{{ item.name }}{{ item.room ? ' · ' + item.room : '' }}</option> }
+                      </select>
+                      <select [ngModel]="(action.text ?? '').split('|')[1] || 'on'" (ngModelChange)="setLocalDevice(action, null, $event)" aria-label="Ligar ou desligar">
+                        <option ngValue="on">Ligar</option><option ngValue="off">Desligar</option><option ngValue="toggle">Alternar</option>
+                      </select>
+                      @if (!localDevices.length) { <span class="hint">Cadastre um dispositivo com “Controle pela rede”</span> }
+                    }
+                    @case ('tuyaDevice') {
+                      <select [ngModel]="(action.text ?? '').split('|')[0]" (ngModelChange)="setTuyaDevice(action, $event, null)" aria-label="Aparelho Smart Life">
+                        <option [ngValue]="''">Escolha o aparelho…</option>
+                        @for (item of tuyaDevices; track item.id) { <option [ngValue]="item.id">{{ item.name }}{{ item.room ? ' · ' + item.room : '' }}</option> }
+                      </select>
+                      <select [ngModel]="(action.text ?? '').split('|')[1] || 'on'" (ngModelChange)="setTuyaDevice(action, null, $event)" aria-label="Ligar ou desligar">
+                        <option ngValue="on">Ligar</option><option ngValue="off">Desligar</option><option ngValue="toggle">Alternar</option>
+                      </select>
+                    }
+                    @case ('field') {
+                      <select [ngModel]="splitField(action.text).screen" (ngModelChange)="action.text = joinField($event, splitField(action.text).label, splitField(action.text).value); changed()" aria-label="Tela do campo">
+                        @for (screen of screens; track screen.id) { <option [ngValue]="screen.id">{{ screen.label }}</option> }
+                      </select>
+                      <input type="text" maxlength="40" [ngModel]="splitField(action.text).label" (ngModelChange)="action.text = joinField(splitField(action.text).screen, $event, splitField(action.text).value); changed()" placeholder="Campo (ex.: Nome)" aria-label="Nome do campo" />
+                      <input class="grow" type="text" maxlength="80" [ngModel]="splitField(action.text).value" (ngModelChange)="action.text = joinField(splitField(action.text).screen, splitField(action.text).label, $event); changed()" placeholder="Valor (? = perguntar na hora)" aria-label="Valor do campo" />
+                    }
+                    @case ('preset') {
+                      <select [(ngModel)]="action.text" (ngModelChange)="changed()" aria-label="Voz">
+                        @for (preset of presetOptions; track preset.id) { <option [ngValue]="preset.id">{{ preset.label }}</option> }
+                      </select>
+                    }
+                    @case ('scene') {
+                      <select [(ngModel)]="action.text" (ngModelChange)="changed()" aria-label="Cena">
+                        @for (other of otherScenes(scene); track other.id) { <option [ngValue]="other.id">{{ other.name }}</option> }
+                      </select>
+                    }
+                    @case ('text') {
+                      <input class="grow" type="text" maxlength="200" [(ngModel)]="action.text" (ngModelChange)="changed()" [placeholder]="action.type === 'askWeb' ? 'O que pesquisar' : 'O que o LUCKY deve dizer'" aria-label="Texto" />
+                    }
+                  }
+                  <span class="a-tools">
+                    <button type="button" aria-label="Subir" [disabled]="i === 0" (click)="moveAction(scene, i, -1)"><ion-icon name="arrow-up" aria-hidden="true"></ion-icon></button>
+                    <button type="button" aria-label="Descer" [disabled]="i === scene.actions.length - 1" (click)="moveAction(scene, i, 1)"><ion-icon name="arrow-down" aria-hidden="true"></ion-icon></button>
+                    <button type="button" class="danger" aria-label="Remover ação" (click)="removeAction(scene, i)"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+                  </span>
+                </li>
+              } @empty {
+                <li class="no-actions">Nenhuma ação ainda.</li>
+              }
+            </ol>
+
+            @if (addingAction) {
+              <div class="catalog">
+                <div class="catalog-head">
+                  <span class="search"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><input type="search" [(ngModel)]="actionFilter" placeholder="Procurar ação…" aria-label="Procurar ação" /></span>
+                  <button type="button" class="link" (click)="addingAction = false; actionFilter = ''">Cancelar</button>
+                </div>
+                @for (group of groups; track group) {
+                  @if (actionsIn(group).length) {
+                    <h4>{{ group }}</h4>
+                    <div class="catalog-grid">
+                      @for (item of actionsIn(group); track item.type) {
+                        <button type="button" [disabled]="item.type === 'runScene' && !otherScenes(scene).length" (click)="addAction(item.type)">
+                          <ion-icon [name]="item.icon" aria-hidden="true"></ion-icon>{{ item.label }}
+                          @if (item.sensitive) { <ion-icon class="shield" name="shield-checkmark-outline" title="Pede confirmação" aria-hidden="true"></ion-icon> }
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            } @else {
+              <button type="button" class="add" (click)="addingAction = true"><ion-icon name="add" aria-hidden="true"></ion-icon>Adicionar ação</button>
+            }
+          </div>
+
+          <div class="field">Frases que ativam a cena <small>(o nome já funciona: “Lucky, modo {{ scene.name.toLowerCase() }}”)</small>
+            <div class="chips">
+              @for (phrase of scene.phrases; track phrase; let i = $index) {
+                <span class="chip">{{ phrase }}<button type="button" aria-label="Remover frase" (click)="confirmRemovePhrase(scene, i)"><ion-icon name="close" aria-hidden="true"></ion-icon></button></span>
+              }
+              <input #scenePhrase type="text" maxlength="60" placeholder="Ex.: hora do filme ↵" (keydown.enter)="scene.phrases = addPhrase(scene.phrases, scenePhrase); $event.preventDefault()" (blur)="scene.phrases = addPhrase(scene.phrases, scenePhrase)" aria-label="Nova frase" />
+            </div>
+          </div>
+
+          <div class="toggles">
+            <label class="group-field">Grupo
+              <input type="text" maxlength="30" [(ngModel)]="scene.group" (ngModelChange)="changed()" placeholder="Ex.: Escada, Jardim, Rotinas" list="scene-groups" />
+              <datalist id="scene-groups">@for (g of sceneGroups; track g.name) { <option [value]="g.name"></option> }</datalist>
+            </label>
+            <label><input type="checkbox" [(ngModel)]="scene.showButton" (ngModelChange)="changed()" />Mostrar como botão na tela Início</label>
+            <label><input type="checkbox" [(ngModel)]="scene.confirm" (ngModelChange)="changed()" />Pedir confirmação antes de executar</label>
+            @if (needsConfirmation(scene) && !scene.confirm) { <small class="lock"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Esta cena abre a porta ou desliga uma proteção: o LUCKY sempre vai pedir “sim” por segurança.</small> }
+          </div>
+        </div>
+
+        <footer class="modal-foot">
+          <span class="save-state" [attr.data-state]="saveState">{{ saveState === 'saving' ? 'Salvando…' : saveState === 'error' ? 'Não salvou' : 'Salvo' }}</span>
+          <button type="button" class="primary" (click)="closeEditor()"><ion-icon name="checkmark" aria-hidden="true"></ion-icon>Concluir</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  <!-- ===================== MODAL: EDITAR COMANDO ===================== -->
+  @if (editingCommand; as command) {
+    <div class="scrim" (click)="closeEditor()">
+      <section class="modal narrow" role="dialog" aria-modal="true" aria-label="Editar comando de voz" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <span class="scene-icon"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon></span>
+          <div><h2>Comando de voz</h2><small>Tudo salva sozinho</small></div>
+          <button type="button" class="close" aria-label="Fechar" (click)="closeEditor()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+        <div class="modal-body">
+          <div class="field">Quando eu disser…
+            <div class="chips">
+              @for (phrase of command.phrases; track phrase; let i = $index) {
+                <span class="chip">{{ phrase }}<button type="button" aria-label="Remover frase" (click)="confirmRemovePhrase(command, i)"><ion-icon name="close" aria-hidden="true"></ion-icon></button></span>
+              }
+              <input #commandPhrase type="text" maxlength="80" placeholder="Ex.: cheguei do trabalho ↵" (keydown.enter)="command.phrases = addPhrase(command.phrases, commandPhrase); $event.preventDefault()" (blur)="command.phrases = addPhrase(command.phrases, commandPhrase)" aria-label="Nova frase" />
+            </div>
+          </div>
+          <label class="field">…o LUCKY responde
+            <textarea rows="3" maxlength="300" [(ngModel)]="command.reply" (ngModelChange)="changed()" placeholder="Ex.: Bem-vindo de volta! Vou deixar a casa pronta."></textarea>
+          </label>
+          <label class="field">E executa a cena (opcional)
+            <select [(ngModel)]="command.sceneId" (ngModelChange)="changed()">
+              <option [ngValue]="undefined">— nenhuma —</option>
+              @for (scene of file.scenes; track scene.id) { <option [ngValue]="scene.id">{{ scene.name }}</option> }
+            </select>
+          </label>
+        </div>
+        <footer class="modal-foot">
+          <span class="save-state" [attr.data-state]="saveState">{{ saveState === 'saving' ? 'Salvando…' : saveState === 'error' ? 'Não salvou' : 'Salvo' }}</span>
+          <button type="button" class="primary" (click)="closeEditor()"><ion-icon name="checkmark" aria-hidden="true"></ion-icon>Concluir</button>
+        </footer>
+      </section>
+    </div>
+  }
+  @if (confirmAsk; as ask) { <app-auron-confirm [question]="ask.question" [detail]="ask.detail" [speak]="!ask.silent" (answer)="answerConfirm($event)"></app-auron-confirm> }
+</section>

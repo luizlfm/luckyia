@@ -1,0 +1,21 @@
+:host { display: block; color: #f3f8ff; }
+.panel { margin: 14px 0; padding: 20px; border: 1px solid rgba(0, 210, 255, 0.24); border-radius: 20px; background: #0b1424; }
+.eyebrow { margin: 0; color: #00d2ff; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; }
+h2 { margin: 4px 0 16px; }
+h3 { margin: 0; color: #00d2ff; font-size: 1rem; }
+.split { display: grid; gap: 20px; }
+li { margin: 10px 0; line-height: 1.5; }
+.help { color: #b6c8d8; line-height: 1.5; font-size: 0.9rem; }
+.warning { color: #ffd27a; font-weight: 600; line-height: 1.5; }
+.diagram { padding: 16px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: rgba(255, 255, 255, 0.03); }
+svg { display: block; width: 100%; max-width: 640px; margin: 14px auto; }
+svg text { fill: #f3f8ff; font-size: 13px; font-weight: 600; }
+svg .title { font-size: 14px; font-weight: 700; }
+.amp { fill: #0b4f52; stroke: #26c6a6; stroke-width: 2; }
+.wire { fill: none; stroke-width: 3; }
+.signal { stroke: #ffca55; }
+.ground { stroke: #aab7c5; }
+.power { stroke: #ef5350; }
+.speaker { stroke: #4fc3f7; }
+.speaker-circle { fill: #0d3b8c; stroke: #4fc3f7; stroke-width: 2; }
+@media (min-width: 900px) { .split { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); align-items: start; } }

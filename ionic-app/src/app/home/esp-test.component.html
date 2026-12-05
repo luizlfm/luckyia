@@ -1,0 +1,72 @@
+<section class="panel">
+  <p class="eyebrow">ESP-01 · WI-FI ESP8266</p>
+  <h2>Módulo Wi-Fi</h2>
+
+  <div class="split"><div class="side">
+  <div class="verdict" [class.good]="tone === 'good'" [class.bad]="tone === 'bad'" role="status">{{ message }}</div>
+  <button type="button" class="primary" (click)="test()">Testar o ESP-01</button>
+  @if (info) {
+    <p class="help">Resposta: {{ info }}</p>
+  }
+  </div><div class="side">
+
+  <div class="block">
+    <h3>Posição dos pinos no módulo</h3>
+    <svg viewBox="0 0 380 270" role="img" aria-label="Posição dos pinos do ESP-01 visto pelo lado dos chips">
+      <rect x="110" y="8" width="160" height="254" rx="10" class="board rfid" />
+      <path d="M130 24 h30 v30 h30 v-30 h30 v30 h30" fill="none" stroke="#ffd54f" stroke-width="4" />
+      <text x="190" y="84" class="title">antena (em cima)</text>
+      <rect x="130" y="100" width="50" height="50" rx="4" class="res" />
+      <rect x="205" y="100" width="50" height="50" rx="4" class="res" />
+      <text x="190" y="172" class="none">lado dos chips voltado para você</text>
+      @for (pin of positions; track pin.name) {
+        <circle [attr.cx]="pin.x" [attr.cy]="pin.y" r="13" [attr.fill]="pin.color" />
+        <text [attr.x]="pin.x" [attr.y]="pin.y + 4" class="mini">{{ pin.name }}</text>
+      }
+    </svg>
+    <p class="help">Os furos ficam em duas fileiras de quatro, na ponta oposta à antena. Em cima: GND, IO2, IO0, RX. Embaixo: TX, CH_PD, RST, VCC. O GND e o VCC ficam em cantos opostos.</p>
+  </div>
+
+  <div class="block">
+    <h3>Desenho da ligação</h3>
+    <svg viewBox="0 0 380 340" role="img" aria-label="Ligação do ESP-01 ao Arduino Uno">
+      <rect x="8" y="30" width="110" height="290" rx="10" class="board rfid" />
+      <text x="63" y="22" class="title">ESP-01</text>
+      <rect x="262" y="30" width="110" height="290" rx="10" class="board uno" />
+      <text x="317" y="22" class="title">ARDUINO</text>
+      @for (pin of wiring; track pin.module; let i = $index) {
+        <text x="20" [attr.y]="y(i) + 4" class="pin">{{ pin.module }}</text>
+        <circle cx="118" [attr.cy]="y(i)" r="5" class="dot" />
+        @if (pin.color) {
+          <text x="360" [attr.y]="y(i) + 4" class="pin right">{{ pin.arduino }}</text>
+          <circle cx="262" [attr.cy]="y(i)" r="5" class="dot" />
+          <line x1="118" [attr.y1]="y(i)" x2="262" [attr.y2]="y(i)" [attr.stroke]="pin.color" stroke-width="4" stroke-linecap="round" />
+        } @else {
+          <text x="190" [attr.y]="y(i) + 4" class="none">sem fio</text>
+        }
+      }
+    </svg>
+    <p class="help">Cada linha é um fio. Use o desenho acima para achar cada furo do módulo.</p>
+  </div>
+
+  <div class="block">
+    <h3>Divisor de tensão no RXD</h3>
+    <svg viewBox="0 0 380 110" role="img" aria-label="Divisor de tensão">
+      <text x="10" y="34" class="pin">D7</text>
+      <line x1="44" y1="30" x2="110" y2="30" stroke="#ffd54f" stroke-width="4" />
+      <rect x="110" y="18" width="70" height="24" rx="4" class="res" />
+      <text x="145" y="34" class="title">1 kΩ</text>
+      <line x1="180" y1="30" x2="300" y2="30" stroke="#ffd54f" stroke-width="4" />
+      <text x="306" y="34" class="pin">RXD</text>
+      <line x1="240" y1="30" x2="240" y2="52" stroke="#ffd54f" stroke-width="4" />
+      <rect x="228" y="52" width="24" height="40" rx="4" class="res" />
+      <text x="262" y="76" class="pin">2 kΩ</text>
+      <line x1="240" y1="92" x2="240" y2="104" stroke="#9e9e9e" stroke-width="4" />
+      <text x="200" y="108" class="pin">GND</text>
+    </svg>
+    <p class="help">O Arduino manda 5 V e o ESP-01 aguenta 3,3 V. O 1 kΩ fica entre o D7 e o RXD. O 2 kΩ liga o RXD ao GND.</p>
+  </div>
+
+  <p class="warn">Alimente só com 3,3 V, nunca com 5V. Se o módulo reiniciar ou falhar, ele precisa de uma fonte de 3,3 V externa (o 3,3V do Uno não aguenta o pico de corrente).</p>
+    </div></div>
+  </section>

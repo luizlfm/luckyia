@@ -1,0 +1,134 @@
+<section class="grid">
+  <article class="card rain" [class.wet]="rainCondition === 'wet'">
+    <header>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3C9 7 6 10.5 6 14a6 6 0 0 0 12 0c0-3.5-3-7-6-11Z" /></svg>
+      </span>
+      <div><h2>Sensor de chuva</h2><small>FC-37 · A0</small></div>
+    </header>
+    <p class="big rain-state" role="status">{{ rainCondition === 'wet' ? 'Está chovendo' : rainCondition === 'dry' ? 'Sem água detectada' : 'Indisponível' }}</p>
+    <p class="hint">{{ rainCondition === 'wet' ? 'Placa molhada' : rainCondition === 'dry' ? 'Placa aparentemente seca' : rainMessage }}</p>
+    <p class="hint rain-note">Indicação aproximada da placa; não substitui um detector de chuva.</p>
+    <div class="actions"><button type="button" class="link" (click)="open.emit('chuva')">Ver detalhes</button></div>
+  </article>
+
+  <article class="card">
+    <header>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z" /><path d="M12 9v8" /></svg>
+      </span>
+      <div><h2>Temperatura e umidade</h2><small>DHT11 · D7</small></div>
+    </header>
+    <div class="distance" aria-live="polite">
+      <b>{{ temperature === null ? '--' : (temperature | number: '1.0-1') }}</b><span>°C</span>
+    </div>
+    <p class="hint">Umidade: {{ humidity === null ? '--' : (humidity | number: '1.0-1') }}%</p>
+    <p class="hint climate-message" role="status">{{ climateMessage }}</p>
+    <div class="actions">
+      <button type="button" class="link" (click)="open.emit('temperatura')">Abrir detalhes</button>
+    </div>
+  </article>
+
+  <article class="card" [class.off]="!online || !enabled.distance">
+    <header>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4.5 4.5 0 0 1 6 0" /><circle cx="12" cy="19" r="1.2" /></svg>
+      </span>
+      <div><h2>Sensor de distância</h2><small>HC-SR04 · A1 / A2</small></div>
+      <button type="button" class="switch" role="switch" [attr.aria-checked]="enabled.distance" aria-label="Sensor de distância" [class.on]="enabled.distance"       (click)="toggle('distance')"><i></i></button>
+          </header>
+          <div class="distance">      <b>{{ distance === null || !enabled.distance ? '--' : (distance | number: '1.0-0') }}</b><span>cm</span>
+    </div>
+    <div class="bar" [attr.data-zone]="zone"><i [style.width.%]="percent"></i></div>
+    <p class="hint distance-state" [class.safe-zone]="zone === 'far'">{{ !enabled.distance ? 'Sensor desligado' : zone === 'near' ? 'Objeto muito perto' : zone === 'mid' ? 'Objeto a distância média' : zone === 'far' ? 'Área livre' : 'Sem eco do sensor' }}</p>
+    <button type="button" class="link" (click)="open.emit('sensor')">Abrir detalhes</button>
+  </article>
+
+  <article class="card" [class.off]="!online || !enabled.rfid">
+    <header>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h4M7 14h2" /></svg>
+      </span>
+      <div><h2>Leitor RFID</h2><small>RC522 · SPI</small></div>
+      <button type="button" class="switch" role="switch" [attr.aria-checked]="enabled.rfid" aria-label="Leitor RFID" [class.on]="enabled.rfid" (click)="toggle('rfid')"><i></i></button>
+    </header>
+    <p class="big">{{ lastCard || 'Aguardando cartão' }}</p>
+    <p class="hint">{{ cardCount }} leitura(s) nesta sessão{{ chipVersion ? ' · chip 0x' + chipVersion : '' }}</p>
+    <div class="actions">
+      <button type="button" [disabled]="!enabled.rfid" (click)="run('rfidversion')">Testar chip</button>
+      <button type="button" class="link" (click)="open.emit('rfid')">Detalhes</button>
+    </div>
+  </article>
+
+  <article class="card door" [class.off]="!online || !enabled.door" [class.unlocked]="door === 'open'">
+    <header>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <rect x="5" y="11" width="14" height="9" rx="2" />
+          @if (door === 'open') {
+            <path d="M8 11V8a4 4 0 0 1 7.5-2" />
+          } @else {
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          }
+        </svg>
+      </span>
+      <div><h2>Trava da porta</h2><small>Servo SG90 · D6</small></div>
+      <button type="button" class="switch" role="switch" [attr.aria-checked]="enabled.door" aria-label="Trava da porta" [class.on]="enabled.door" (click)="toggle('door')"><i></i></button>
+    </header>
+    <p class="big state">{{ door === 'open' ? 'Aberta' : door === 'locked' ? 'Fechada' : 'Posição desconhecida' }}</p>
+    <p class="hint">Cada clique ou aproximação do cartão alterna entre abrir e fechar. Retire o cartão antes de aproximá-lo novamente.</p>
+    <p class="hint door-note">Os interruptores deste painel não desativam os equipamentos no Arduino.</p>
+    <div class="actions">
+      <button type="button" [disabled]="busy === 'servo' || !online || !enabled.door" (click)="run('servo')">
+        {{ busy === 'servo' ? 'Movendo...' : door === 'open' ? 'Fechar' : 'Abrir' }}
+      </button>
+      <button type="button" class="link" (click)="open.emit('servo')">Detalhes</button>
+    </div>
+  </article>
+
+  <article class="card" [class.off]="!online || !enabled.output">
+    <header>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="5" /><path d="M10 16h4M10.5 19h3" /></svg>
+      </span>
+      <div><h2>LED e saída D3</h2><small>Porta digital 3</small></div>
+      <button type="button" class="switch" role="switch" [attr.aria-checked]="enabled.output" aria-label="LED e som" [class.on]="enabled.output" (click)="toggle('output')"><i></i></button>
+    </header>
+    <p class="hint output-note">A porta D3 aciona o LED e o som.</p>
+    <label class="volume">
+      <span>Volume {{ volume }}/5</span>
+      <input type="range" min="1" max="5" step="1" [value]="volume" [disabled]="!enabled.output" (change)="setVolume($event)" aria-label="Volume" />
+    </label>
+    <div class="actions">
+      <button type="button" [disabled]="busy === 'led' || !online || !enabled.output" (click)="run('led')">
+        {{ busy === 'led' ? 'Aceso...' : 'Acender LED' }}
+      </button>
+      <button type="button" [disabled]="busy === 'beep' || !online || !enabled.output" (click)="run('beep')">
+        {{ busy === 'beep' ? 'Tocando...' : 'Tocar melodia' }}
+      </button>
+    </div>
+  </article>
+</section>
+
+<section class="lower">
+  <article class="card">
+    <h3>Atividade</h3>
+    @for (item of log; track $index) {
+      <div class="log" [class.ok]="item.kind === 'ok'">
+        <time>{{ item.at | date: 'HH:mm:ss' }}</time><span>{{ item.text }}</span>
+      </div>
+    } @empty {
+      <p class="hint">Nada ainda. Encoste um cartão ou use os botões acima.</p>
+    }
+  </article>
+
+  <article class="card">
+    <h3>Em teste</h3>
+    <button type="button" class="row" (click)="open.emit('esp')">
+      <span>ESP-01 Wi-Fi</span><small>aguardando teste</small>
+    </button>
+    <button type="button" class="row" (click)="open.emit('lcd')">
+      <span>Display LCD 16×2</span><small>sem resposta</small>
+    </button>
+  </article>
+</section>

@@ -1,0 +1,43 @@
+<section class="panel" aria-labelledby="rain-title">
+  <p class="eyebrow">SENSOR DE CHUVA</p>
+  <h2 id="rain-title">Placa FC-37</h2>
+  <div class="split">
+    <div>
+      <p class="status" role="status">{{ message }}</p>
+      <div class="condition" [class.wet]="condition === 'wet'" [class.dry]="condition === 'dry'" role="status" aria-live="polite">
+        <span>ESTADO DO SENSOR</span>
+        <strong>{{ condition === 'wet' ? 'Está chovendo — placa molhada' : condition === 'dry' ? 'Sem água detectada — placa seca' : 'Sem leitura' }}</strong>
+        <small>Indicação automática aproximada, baseada na água sobre a placa.</small>
+      </div>
+      <div class="reading">
+        <span>Leitura analógica</span>
+        <strong>{{ value === null ? '--' : value }}</strong>
+        <small>de 0 a 1023</small>
+      </div>
+      <p>A placa não verifica o clima e pode continuar molhada depois da chuva. O limite automático é aproximado e pode falhar com poucas gotas ou fios soltos. Não use como proteção contra enchentes ou danos.</p>
+    </div>
+    <div class="wiring">
+      <h3>Como ligar</h3>
+      <p>Sem controladora: você precisa de <strong>um resistor de 10 kΩ</strong>, fios e protoboard. Desconecte o USB antes de montar.</p>
+      <svg viewBox="0 0 500 300" role="img" aria-label="Um pino da placa FC-37 ao 5V. O outro pino da placa ao A0 e a uma ponta de um resistor de 10 kilo-ohms. A outra ponta do resistor ao GND. Os pinos da placa e as pontas do resistor podem ser invertidos.">
+        <rect x="15" y="65" width="135" height="160" rx="10" fill="#174c76" stroke="#61c9f3" />
+        <text x="82" y="94" text-anchor="middle">FC-37</text>
+        <text x="82" y="115" text-anchor="middle">placa de chuva</text>
+        <path d="M30 140h105 M30 155h105 M30 170h105 M30 185h105 M30 200h105" stroke="#bce8ff" stroke-width="3" />
+        <rect x="375" y="65" width="110" height="160" rx="10" fill="#0d3b8c" stroke="#61c9f3" />
+        <text x="430" y="94" text-anchor="middle">ARDUINO</text>
+        <text x="430" y="124" text-anchor="middle">5V</text>
+        <text x="430" y="169" text-anchor="middle">A0</text>
+        <text x="430" y="214" text-anchor="middle">GND</text>
+        <path d="M150 120H375" stroke="#ef5350" stroke-width="4" />
+        <path d="M150 165H375" stroke="#ffca55" stroke-width="4" />
+        <circle cx="250" cy="165" r="5" fill="#ffca55" />
+        <path d="M250 165v32 M250 223v-4 M250 223v35h100v-48h25" stroke="#aab7c5" stroke-width="4" fill="none" />
+        <rect x="226" y="195" width="48" height="24" rx="5" fill="#ddbd89" stroke="#fff" />
+        <text x="250" y="212" text-anchor="middle" class="resistor-label">10 kΩ</text>
+      </svg>
+      <p>Um pino da placa vai ao <strong>5V</strong>. O outro vai ao <strong>A0</strong> e também a uma ponta do <strong>resistor de 10 kΩ</strong>. A outra ponta do resistor vai ao <strong>GND</strong>. Use a protoboard para unir o fio do A0, o resistor e o fio da placa no mesmo ponto. Os dois pinos da placa e as pontas do resistor podem ser invertidos.</p>
+      <p class="warning">Não ligue sem o resistor. Não molhe o Arduino, a protoboard ou as conexões. Não use 12 V. Desligue após o teste: alimentação contínua com a placa molhada acelera a corrosão.</p>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,100 @@
+<div class="scrim" (click)="closed.emit()">
+  <section class="panel" role="dialog" aria-modal="true" aria-label="Configuração de voz do LUCKY" (click)="$event.stopPropagation()">
+    <header class="head">
+      <div class="title">
+        <span class="badge"><ion-icon name="mic-circle-outline" aria-hidden="true"></ion-icon></span>
+        <div><h2>Voz do LUCKY</h2><p>{{ presetLabel }}</p></div>
+      </div>
+      <button type="button" class="icon" aria-label="Fechar" (click)="closed.emit()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+    </header>
+
+    @if (!draft) {
+      <div class="loading">@if (error) { <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }} } @else { Carregando vozes… }</div>
+    } @else {
+      <div class="body">
+        <!-- Predefinições -->
+        <section>
+          <h3><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>Predefinições</h3>
+          <div class="presets">
+            @for (preset of catalog!.presets; track preset.id) {
+              <button type="button" class="preset" [class.selected]="!useBrowser && draft.preset === preset.id" (click)="applyPreset(preset.id)">
+                <span class="preset-bars" aria-hidden="true">
+                  <i [style.height.%]="20 + preset.robot * 0.8"></i><i [style.height.%]="20 + preset.metal * 0.8"></i><i [style.height.%]="20 + preset.crush * 0.8"></i><i [style.height.%]="20 + preset.echo * 0.8"></i><i [style.height.%]="20 + preset.radio * 0.8"></i>
+                </span>
+                {{ preset.label }}
+              </button>
+            }
+            <button type="button" class="preset" [class.selected]="useBrowser" (click)="useBrowser = true; preview()">
+              <span class="preset-bars browser" aria-hidden="true"><ion-icon name="globe-outline"></ion-icon></span>Voz do navegador
+            </button>
+          </div>
+        </section>
+
+        @if (!useBrowser) {
+          <!-- Voz base -->
+          <section>
+            <h3><ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>Voz base</h3>
+            <div class="voices">
+              @for (voice of catalog!.voices; track voice.id) {
+                <button type="button" class="voice" [class.selected]="draft.voice === voice.id" (click)="setVoice(voice.id)">
+                  <strong>{{ voice.label }}</strong><small>{{ voice.description }}</small>
+                </button>
+              }
+            </div>
+          </section>
+
+          <!-- Ajustes finos -->
+          <div class="groups">
+            @for (group of groups; track group.title) {
+              <section class="group">
+                <h3><ion-icon [name]="group.icon" aria-hidden="true"></ion-icon>{{ group.title }}</h3>
+                @for (slider of group.sliders; track slider.key) {
+                  <label class="slider">
+                    <span class="slider-top">
+                      <span><strong>{{ slider.label }}</strong><small>{{ slider.hint }}</small></span>
+                      <button type="button" class="value" [title]="'Voltar ao padrão'" (click)="resetKey(slider.key); $event.preventDefault()">{{ slider.format(value(slider.key)) }}</button>
+                    </span>
+                    <input type="range" [min]="range(slider.key)[0]" [max]="range(slider.key)[1]" [step]="slider.step" [value]="value(slider.key)" [style.--fill.%]="fill(slider.key)"
+                      (input)="onSlide(slider.key, $event)" (change)="onSlideEnd()" [attr.aria-label]="slider.label" />
+                  </label>
+                }
+              </section>
+            }
+          </div>
+
+          <section class="name-say">
+            <h3><ion-icon name="text-outline" aria-hidden="true"></ion-icon>Pronúncia do nome</h3>
+            <div class="name-row">
+              <input type="text" maxlength="24" [value]="draft.nameSay || 'Lúqui'" (change)="setNameSay($any($event.target).value)" aria-label="Como a voz pronuncia LUCKY" />
+              @for (option of nameOptions; track option) {
+                <button type="button" class="name-chip" [class.selected]="(draft.nameSay || 'Lúqui') === option" (click)="setNameSay(option)">{{ option }}</button>
+              }
+            </div>
+            <small class="tip">Como a voz fala “LUCKY”. Escreva do jeito que se pronuncia (o acento marca a sílaba forte) e ouça.</small>
+          </section>
+
+          <label class="chime">
+            <input type="checkbox" [checked]="draft.chime" (change)="draft.chime = $any($event.target).checked" />
+            <span><strong>Som de ativação</strong><small>Um “blip” curto antes de o LUCKY falar</small></span>
+          </label>
+        }
+
+        <!-- Teste -->
+        <section class="tester">
+          <h3><ion-icon name="ear-outline" aria-hidden="true"></ion-icon>Testar</h3>
+          <div class="test-row">
+            <input type="text" [(ngModel)]="previewText" maxlength="300" placeholder="Digite uma frase para ouvir" aria-label="Frase de teste" />
+            <button type="button" class="play" [class.playing]="previewing" (click)="preview()"><ion-icon [name]="previewing ? 'volume-high' : 'play'" aria-hidden="true"></ion-icon>{{ previewing ? 'Tocando…' : 'Ouvir' }}</button>
+          </div>
+          <small class="tip">Ao soltar qualquer controle, o LUCKY fala de novo com o ajuste novo.</small>
+        </section>
+      </div>
+
+      <footer class="foot">
+        @if (error) { <span class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</span> }
+        <button type="button" class="ghost" (click)="closed.emit()">Cancelar</button>
+        <button type="button" class="primary" [disabled]="saving" (click)="save()"><ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>{{ saving ? 'Salvando…' : 'Usar esta voz' }}</button>
+      </footer>
+    }
+  </section>
+</div>

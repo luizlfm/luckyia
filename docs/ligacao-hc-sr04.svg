@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" role="img" aria-labelledby="title description">
+  <title id="title">Ligação do sensor HC-SR04 ao Arduino para o AURON</title>
+  <desc id="description">Mapa de quatro fios: Arduino 5V para VCC, D7 para TRIG, D8 para ECHO e GND para GND. Desconecte o USB antes de montar.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; }
+      .title { font-size: 36px; font-weight: 700; fill: #10243a; }
+      .subtitle { font-size: 19px; fill: #40546b; }
+      .heading { font-size: 22px; font-weight: 700; fill: #10243a; }
+      .label { font-size: 20px; font-weight: 600; fill: #10243a; }
+      .pin { font-size: 21px; font-weight: 700; fill: #10243a; }
+      .small { font-size: 17px; fill: #40546b; }
+      .wire { fill: none; stroke-width: 8; stroke-linecap: round; }
+      .connector { fill: #fff; stroke-width: 5; }
+    </style>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M1 1 L11 6 L1 11 Z" fill="#62758a"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="860" fill="#f3f7fb"/>
+  <rect x="34" y="28" width="1132" height="118" rx="20" fill="#fff3d4" stroke="#dc4b37" stroke-width="3"/>
+  <path d="M77 103 L104 53 L131 103 Z" fill="none" stroke="#dc4b37" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M104 69 V86 M104 95 V97" stroke="#dc4b37" stroke-width="7" stroke-linecap="round"/>
+  <text x="158" y="78" class="title">Antes de ligar qualquer fio</text>
+  <text x="158" y="114" class="subtitle">Desconecte o cabo USB do Arduino. Reconecte somente depois de conferir as quatro ligações.</text>
+
+  <rect x="54" y="184" width="316" height="454" rx="22" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
+  <text x="212" y="227" text-anchor="middle" class="heading">ARDUINO</text>
+  <text x="212" y="258" text-anchor="middle" class="small">Use os nomes impressos nos pinos</text>
+  <rect x="97" y="292" width="230" height="264" rx="16" fill="#1769aa" stroke="#0a467b" stroke-width="4"/>
+  <rect x="116" y="317" width="73" height="44" rx="8" fill="#d9e3ec" stroke="#8195a8" stroke-width="3"/>
+  <text x="152" y="346" text-anchor="middle" class="small">USB</text>
+  <path d="M98 339 H67" stroke="#65788c" stroke-width="9" stroke-linecap="round"/>
+  <path d="M57 324 L75 354 M75 324 L57 354" stroke="#dc4b37" stroke-width="5" stroke-linecap="round"/>
+  <text x="212" y="393" text-anchor="middle" fill="#fff" font-size="17" font-weight="600">Pinos digitais e alimentação</text>
+  <rect x="113" y="412" width="198" height="52" rx="10" fill="#eaf3fb"/>
+  <text x="212" y="446" text-anchor="middle" class="pin">D7</text>
+  <rect x="113" y="475" width="198" height="52" rx="10" fill="#eaf3fb"/>
+  <text x="212" y="509" text-anchor="middle" class="pin">D8</text>
+  <rect x="113" y="538" width="90" height="50" rx="10" fill="#fff0ef"/>
+  <text x="158" y="571" text-anchor="middle" class="pin">5V</text>
+  <rect x="221" y="538" width="90" height="50" rx="10" fill="#eceff3"/>
+  <text x="266" y="571" text-anchor="middle" class="pin">GND</text>
+
+  <rect x="830" y="184" width="316" height="454" rx="22" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
+  <text x="988" y="227" text-anchor="middle" class="heading">HC-SR04</text>
+  <text x="988" y="258" text-anchor="middle" class="small">Módulo ultrassônico</text>
+  <rect x="876" y="292" width="224" height="165" rx="20" fill="#1676a2" stroke="#0b526f" stroke-width="4"/>
+  <circle cx="934" cy="362" r="44" fill="#d7e3e9" stroke="#78909c" stroke-width="6"/>
+  <circle cx="1042" cy="362" r="44" fill="#d7e3e9" stroke="#78909c" stroke-width="6"/>
+  <circle cx="934" cy="362" r="29" fill="#273640"/>
+  <circle cx="1042" cy="362" r="29" fill="#273640"/>
+  <text x="988" y="435" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">HC-SR04</text>
+  <text x="900" y="490" text-anchor="middle" class="small">VCC</text>
+  <text x="960" y="490" text-anchor="middle" class="small">TRIG</text>
+  <text x="1020" y="490" text-anchor="middle" class="small">ECHO</text>
+  <text x="1080" y="490" text-anchor="middle" class="small">GND</text>
+  <path d="M900 508 V557 M960 508 V557 M1020 508 V557 M1080 508 V557" stroke="#526578" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="900" cy="557" r="10" fill="#fff" stroke="#dc3545" stroke-width="5"/>
+  <circle cx="960" cy="557" r="10" fill="#fff" stroke="#e9b52e" stroke-width="5"/>
+  <circle cx="1020" cy="557" r="10" fill="#fff" stroke="#15955c" stroke-width="5"/>
+  <circle cx="1080" cy="557" r="10" fill="#fff" stroke="#252d36" stroke-width="5"/>
+
+  <rect x="388" y="286" width="424" height="334" rx="18" fill="#fff" stroke="#aebdcb" stroke-width="3"/>
+  <text x="600" y="322" text-anchor="middle" class="heading">MAPA DOS FIOS</text>
+  <text x="422" y="365" class="small">ARDUINO</text>
+  <text x="686" y="365" class="small">SENSOR</text>
+  <g>
+    <rect x="411" y="378" width="92" height="46" rx="10" fill="#fff6d8"/>
+    <text x="457" y="408" text-anchor="middle" class="pin">D7</text>
+    <path d="M510 401 H678" class="wire" stroke="#e9b52e" marker-end="url(#arrow)"/>
+    <text x="737" y="408" text-anchor="middle" class="pin">TRIG</text>
+
+    <rect x="411" y="438" width="92" height="46" rx="10" fill="#e1f4e9"/>
+    <text x="457" y="468" text-anchor="middle" class="pin">D8</text>
+    <path d="M510 461 H678" class="wire" stroke="#15955c" marker-end="url(#arrow)"/>
+    <text x="737" y="468" text-anchor="middle" class="pin">ECHO</text>
+
+    <rect x="411" y="498" width="92" height="46" rx="10" fill="#fff0ef"/>
+    <text x="457" y="528" text-anchor="middle" class="pin">5V</text>
+    <path d="M510 521 H678" class="wire" stroke="#dc3545" marker-end="url(#arrow)"/>
+    <text x="737" y="528" text-anchor="middle" class="pin">VCC</text>
+
+    <rect x="411" y="558" width="92" height="46" rx="10" fill="#eceff3"/>
+    <text x="457" y="588" text-anchor="middle" class="pin">GND</text>
+    <path d="M510 581 H678" class="wire" stroke="#252d36" marker-end="url(#arrow)"/>
+    <text x="737" y="588" text-anchor="middle" class="pin">GND</text>
+  </g>
+
+  <rect x="54" y="678" width="1092" height="142" rx="20" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
+  <text x="86" y="719" class="heading">Ligações do teste AURON</text>
+  <g class="label">
+    <text x="91" y="765" fill="#bd2736">5V</text><text x="146" y="765">→ VCC</text>
+    <text x="345" y="765" fill="#a37b00">D7</text><text x="400" y="765">→ TRIG</text>
+    <text x="638" y="765" fill="#117848">D8</text><text x="693" y="765">→ ECHO</text>
+    <text x="900" y="765" fill="#252d36">GND</text><text x="976" y="765">→ GND</text>
+  </g>
+  <text x="86" y="800" class="small">Depois de conferir, conecte o USB e abra o Monitor Serial em 9600 baud ou inicie a ponte AURON.</text>
+</svg>

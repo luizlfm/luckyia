@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="900" viewBox="0 0 1180 900" role="img" aria-labelledby="title description">
+  <title id="title">Ligação do LCD 16 por 2 com adaptador I2C</title>
+  <desc id="description">Adaptador I2C soldado aos 16 pinos traseiros do LCD. Quatro fios: GND, 5V, SDA e SCL. O pino SDA/SCL muda entre Uno e Mega.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; }
+      .title { fill: #10243a; font-size: 34px; font-weight: 700; }
+      .heading { fill: #10243a; font-size: 23px; font-weight: 700; }
+      .body { fill: #21364d; font-size: 19px; }
+      .small { fill: #42566b; font-size: 16px; }
+      .pin { fill: #10243a; font-size: 20px; font-weight: 700; }
+      .wire { fill: none; stroke-width: 7; stroke-linecap: round; }
+    </style>
+  </defs>
+  <rect width="1180" height="900" fill="#f3f7fb"/>
+
+  <rect x="34" y="28" width="1112" height="116" rx="18" fill="#fff3d4" stroke="#dc4b37" stroke-width="3"/>
+  <text x="64" y="73" class="title">LCD 16×2 + adaptador I²C</text>
+  <text x="64" y="112" class="body">Desconecte o USB antes de soldar, encaixar ou mover qualquer fio.</text>
+
+  <rect x="42" y="168" width="410" height="388" rx="20" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
+  <text x="247" y="211" text-anchor="middle" class="heading">PARTE DE TRÁS DO LCD</text>
+  <rect x="92" y="248" width="310" height="110" rx="10" fill="#20804e" stroke="#135b39" stroke-width="4"/>
+  <text x="247" y="294" text-anchor="middle" fill="#fff" font-size="24" font-weight="700">LCD 16×2</text>
+  <text x="247" y="329" text-anchor="middle" fill="#e1fff0" font-size="16">fileira de 16 pinos</text>
+  <path d="M118 358 V390 H376 V358" fill="none" stroke="#71859a" stroke-width="4" stroke-dasharray="8 7"/>
+  <rect x="139" y="390" width="216" height="112" rx="12" fill="#12805c" stroke="#0a533d" stroke-width="4"/>
+  <rect x="154" y="405" width="111" height="38" rx="6" fill="#192d3e"/>
+  <text x="210" y="431" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">CHIP I²C</text>
+  <rect x="279" y="402" width="36" height="49" rx="8" fill="#16865f" stroke="#0a533d" stroke-width="3"/>
+  <circle cx="298" cy="391" r="13" fill="#d9e3ed" stroke="#66798b" stroke-width="3"/>
+  <text x="247" y="478" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">Adaptador I²C</text>
+  <text x="247" y="528" text-anchor="middle" class="small">O botão de ajuste controla o contraste.</text>
+
+  <rect x="476" y="168" width="660" height="388" rx="20" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
+  <text x="806" y="211" text-anchor="middle" class="heading">QUATRO FIOS ATÉ O ARDUINO</text>
+  <text x="528" y="266" class="pin">GND</text>
+  <path d="M640 259 H829" class="wire" stroke="#252d36"/>
+  <text x="862" y="266" class="body">GND</text>
+  <text x="528" y="328" class="pin">VCC</text>
+  <path d="M640 321 H829" class="wire" stroke="#dc3545"/>
+  <text x="862" y="328" class="body">5V</text>
+  <text x="528" y="390" class="pin">SDA</text>
+  <path d="M640 383 H829" class="wire" stroke="#2475c9"/>
+  <text x="862" y="390" class="body">dados I²C</text>
+  <text x="528" y="452" class="pin">SCL</text>
+  <path d="M640 445 H829" class="wire" stroke="#e4a521"/>
+  <text x="862" y="452" class="body">clock I²C</text>
+  <rect x="516" y="480" width="576" height="54" rx="12" fill="#eaf3fb"/>
+  <text x="804" y="514" text-anchor="middle" class="small">Confira as etiquetas GND, VCC, SDA e SCL no adaptador.</text>
+
+  <rect x="42" y="580" width="534" height="160" rx="20" fill="#e8f4ff" stroke="#2475c9" stroke-width="3"/>
+  <text x="74" y="624" class="heading">Se a placa for Arduino Uno R3</text>
+  <text x="78" y="671" class="body">SDA → A4 / SDA</text>
+  <text x="78" y="710" class="body">SCL → A5 / SCL</text>
+
+  <rect x="602" y="580" width="534" height="160" rx="20" fill="#e8f8ef" stroke="#15955c" stroke-width="3"/>
+  <text x="634" y="624" class="heading">Se a placa for Mega 2560</text>
+  <text x="638" y="671" class="body">SDA → pino 20 / SDA</text>
+  <text x="638" y="710" class="body">SCL → pino 21 / SCL</text>
+
+  <rect x="42" y="764" width="1094" height="105" rx="20" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
+  <text x="72" y="805" class="heading">Montagem</text>
+  <text x="72" y="842" class="small">A fileira de 16 pinos do adaptador deve alinhar e ser soldada à fileira traseira do LCD. Não force se os furos não alinharem.</text>
+  <text x="72" y="863" class="small">Depois, conecte os quatro fios. O HC-SR04 continua em D7/D8. Não use o antigo esquema paralelo junto com o adaptador.</text>
+</svg>

@@ -1,0 +1,40 @@
+# Dependências e builds
+node_modules/
+**/node_modules/
+build/
+**/build/
+.gradle/
+.kotlin/
+**/.gradle/
+local.properties
+ionic-app/www/
+ionic-app/.angular/
+ionic-app/android/app/build/
+ionic-app/android/.gradle/
+audio-usb/bin/
+audio-usb/obj/
+
+# Binários grandes (baixar à parte — ver README)
+bridge/tts/piper/
+bridge/tts/voices/
+bridge/tts/*.wav
+bridge/models/*.onnx
+
+# Compactados e histórico antigo do app
+*.rar
+*.zip
+ionic-app/.git-antigo/
+
+# Segredos e dados locais (ficam em %APPDATA%\AURON, nunca no repositório)
+.env
+*.env
+tuya.json
+camera-connection*.json
+*.pem
+*.key
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/

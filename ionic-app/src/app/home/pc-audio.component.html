@@ -1,0 +1,62 @@
+<section class="panel" aria-labelledby="audio-title">
+  <p class="eyebrow">ESQUEMA DE LIGAÇÃO</p>
+  <h2 id="audio-title">Som do PC no alto-falante</h2>
+  <p class="warning">O esquema abaixo usa cabo de áudio P2. O modo experimental de áudio pelo USB ainda não está pronto para uso: o Windows bloqueou o teste do programa de captura.</p>
+  <p class="warning">Desligue a fonte e desconecte o USB antes de montar. Confirme se o chip é PAM8403 e identifique os sinais impressos na sua placa.</p>
+  <div class="split">
+    <div>
+      <h3>O que você precisa</h3>
+      <ul>
+        <li>Seu alto-falante de 4 Ω e a placa amplificadora.</li>
+        <li>Fonte USB regulada de 5 V DC, adequada ao amplificador.</li>
+        <li>Cabo de áudio P2 estéreo, com fios identificados.</li>
+      </ul>
+      <ol>
+        <li>Desconecte o alto-falante do D3 e do circuito antigo.</li>
+        <li>Ligue os dois fios do falante ao mesmo par <strong>L OUT + e L OUT −</strong>. Nenhum dos dois vai ao GND.</li>
+        <li>Na entrada, ligue ponta do plugue P2 a <strong>L</strong> e a parte longa à base do plugue a <strong>G</strong>. Deixe o canal R isolado.</li>
+        <li>Com a fonte desligada, ligue seus fios aos pontos <strong>POWER +</strong> e <strong>POWER −</strong>, respeitando a polaridade da placa.</li>
+        <li>Confira tudo, coloque o volume no mínimo, ligue a fonte e reproduza um áudio no PC. Aumente o volume aos poucos.</li>
+      </ol>
+      <p class="help">Com apenas o canal L, sons exclusivos do canal direito não serão ouvidos. Ative áudio mono no computador para ouvir os dois canais em um único falante. Não una L e R diretamente.</p>
+    </div>
+    <div class="diagram">
+      <h3>Diagrama por identificação dos pinos</h3>
+      <p class="help">Esquema ilustrativo: a posição dos pontos no desenho não representa a ordem física na placa.</p>
+      <svg viewBox="0 0 640 430" role="img" aria-label="Ponta do P2 ao L de entrada, base do P2 ao G de entrada; fonte 5 volts positivo ao POWER mais e negativo ao POWER menos; alto-falante entre L OUT mais e L OUT menos. R de entrada e saída R não conectados.">
+        <rect x="225" y="15" width="190" height="400" rx="14" class="amp" />
+        <text x="320" y="42" text-anchor="middle" class="title">AMPLIFICADOR</text>
+        <text x="320" y="62" text-anchor="middle">PAM8403*</text>
+
+        <text x="12" y="100" class="title">PC · plugue P2</text>
+        <text x="12" y="136">Ponta (áudio L)</text>
+        <path d="M140 130H225" class="wire signal" />
+        <text x="237" y="136">INPUT L</text>
+        <text x="12" y="176">Base (terra áudio)</text>
+        <path d="M150 170H225" class="wire ground" />
+        <text x="237" y="176">INPUT G</text>
+        <text x="237" y="216">INPUT R: livre</text>
+
+        <text x="12" y="275" class="title">FONTE 5 V DC</text>
+        <text x="12" y="311">Positivo +</text>
+        <path d="M110 305H225" class="wire power" />
+        <text x="237" y="311">POWER +</text>
+        <text x="12" y="351">Negativo −</text>
+        <path d="M110 345H225" class="wire ground" />
+        <text x="237" y="351">POWER −</text>
+
+        <text x="505" y="120" text-anchor="middle" class="title">ALTO-FALANTE</text>
+        <text x="505" y="142" text-anchor="middle">4 Ω</text>
+        <text x="332" y="186">L OUT +</text>
+        <path d="M415 180H470V210H480" class="wire speaker" />
+        <text x="332" y="226">L OUT −</text>
+        <path d="M415 220H450V260H480" class="wire speaker" />
+        <circle cx="505" cy="235" r="35" class="speaker-circle" />
+        <text x="505" y="241" text-anchor="middle">4 Ω</text>
+        <text x="320" y="390" text-anchor="middle">R OUT: livre</text>
+      </svg>
+      <p class="help">* Confira o código no chip e as marcações +/−. Use o par L da saída, sem conectar os fios do falante entre si, ao GND ou ao Arduino. Os furos precisam de conexão elétrica firme, como pinos soldados.</p>
+      <p class="warning">Não use 12 V. Não misture o sinal do PC com D3. Não ligue o falante diretamente à saída do PC.</p>
+    </div>
+  </div>
+</section>

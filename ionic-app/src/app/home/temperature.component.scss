@@ -1,0 +1,24 @@
+:host { display: block; color: #f3f8ff; }
+.panel { margin: 14px 0; padding: 20px; border: 1px solid rgba(0, 210, 255, 0.24); border-radius: 20px; background: #0b1424; }
+.eyebrow { margin: 0; color: #00d2ff; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; }
+h2 { margin: 4px 0 16px; }
+h3 { margin: 0; color: #00d2ff; font-size: 1rem; }
+.split { display: grid; gap: 16px; }
+.status { padding: 12px; border-radius: 12px; background: rgba(255, 210, 122, 0.1); color: #ffd27a; }
+.status.good { background: rgba(105, 239, 170, 0.14); color: #69efaa; }
+.status.bad { background: rgba(255, 99, 99, 0.12); color: #ffb4b4; }
+.test-button { min-height: 44px; margin-bottom: 12px; padding: 0 18px; border: 0; border-radius: 12px; background: #00d2ff; color: #050a12; font-weight: 700; cursor: pointer; }
+.test-button:disabled { opacity: 0.6; cursor: wait; }
+.readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.readings div, .wiring { padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: rgba(255, 255, 255, 0.03); }
+.readings span { display: block; color: #9db3c8; }
+.readings strong { display: block; margin-top: 8px; font-size: 2rem; }
+.readings small { font-size: 1rem; }
+.help { color: #b6c8d8; line-height: 1.5; font-size: 0.9rem; }
+.warning { color: #ffd27a; font-weight: 600; }
+svg { display: block; width: 100%; max-width: 480px; margin: 12px auto; }
+svg text { fill: #f3f8ff; font-size: 14px; font-weight: 700; }
+svg .svg-title { font-size: 13px; }
+svg .svg-small { font-size: 10px; }
+svg .resistor-label { fill: #222; font-size: 11px; }
+@media (min-width: 900px) { .split { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); align-items: start; } }

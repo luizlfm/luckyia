@@ -1,0 +1,175 @@
+<ion-content [fullscreen]="true" [scrollY]="false">
+  <div class="app-frame" [class.auron-compact]="tab !== 'inicio'" [class.arduino-off]="!connected">
+  <header class="brand-header">
+    <button class="menu-toggle" type="button" aria-label="Abrir menu" (click)="menuOpen = true"><ion-icon name="menu-outline" aria-hidden="true"></ion-icon></button>
+    <div class="brand-lockup"><img src="assets/logo1.png" alt="LUCKY · Automação Inteligente" /></div>
+    <span class="brand-divider" aria-hidden="true"></span>
+    <div class="brand-heading">
+      <p>CENTRAL LUCKY</p>
+      <h1>{{ title }}</h1>
+      <span><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon>{{ tab === 'aprendizado' ? 'Análise, predição e automações inteligentes' : connected ? 'Arduino Uno R3 conectado ao computador pela ponte USB' : 'Arduino Uno R3 aguardando conexão com a ponte USB' }}</span>
+    </div>
+    <div class="header-connection" [class.offline]="!connected" role="status"><i></i>{{ connected ? 'Arduino online' : 'Arduino offline' }}</div>
+    @if (!connected) {
+      <button class="header-reconnect" type="button" (click)="toggleConnection()">Conectar</button>
+    }
+  </header>
+
+  <div class="console-shell">
+    @if (menuOpen) {
+      <button class="sidebar-scrim" type="button" aria-label="Fechar menu" (click)="menuOpen = false"></button>
+    }
+    <aside class="sidebar" [class.open]="menuOpen" aria-label="Menu principal">
+      <nav class="side-nav" aria-label="Navegação">
+        <button type="button" [class.active]="tab === 'inicio'" (click)="setTab('inicio')"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon><span>Início</span></button>
+        <button type="button" [class.active]="tab === 'cameras'" (click)="setTab('cameras')"><ion-icon name="videocam-outline" aria-hidden="true"></ion-icon><span>Câmeras</span></button>
+        <button type="button" [class.active]="tab === 'system' || tab === 'painel'" (click)="setTab('system')"><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon><span>Dispositivos</span></button>
+        <button type="button" [class.active]="tab === 'automacao' || tab === 'servo'" (click)="setTab('automacao')"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon><span>Automação</span></button>
+        <button type="button" [class.active]="tab === 'aprendizado'" (click)="setTab('aprendizado')"><ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon><span>LUCKY IA</span></button>
+        <button type="button" disabled><ion-icon name="bar-chart-outline" aria-hidden="true"></ion-icon><span>Relatórios</span></button>
+        <button type="button" [class.active]="tab === 'sensor'" (click)="setTab('sensor')"><ion-icon name="options-outline" aria-hidden="true"></ion-icon><span>Configurações</span></button>
+        <button type="button" disabled><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>Sobre</span></button>
+      </nav>
+
+      <div class="sidebar-promo"><img src="assets/logo1.png" alt="LUCKY · Automação Inteligente" /></div>
+    </aside>
+
+    <div class="console-main">
+      <main class="page-content">
+        <div class="layout">
+        <!-- LUCKY fica sempre ativo: tela cheia no "LUCKY IA", barra compacta no topo nas demais. -->
+        <div class="auron-host" [class.column]="tab === 'inicio'" [class.wide]="tab === 'inicio'" [class.compact]="tab !== 'inicio'">
+          <app-auron-assistant [compact]="tab !== 'inicio'" (navigate)="setTab($event)"></app-auron-assistant>
+        </div>
+        @if (tab === 'inicio') {
+        <!-- conteúdo é o próprio LUCKY acima -->
+        } @else if (tab === 'automacao') {
+        <div class="column wide"><app-auron-automation (navigate)="setTab($event)"></app-auron-automation></div>
+        } @else if (tab === 'cameras') {
+        <div class="column wide"><app-camera-monitor></app-camera-monitor></div>
+        } @else if (tab === 'system') {
+        <div class="column wide"><app-auron-devices (navigate)="setTab($event)"></app-auron-devices></div>
+        } @else if (tab === 'aprendizado') {
+        <div class="column wide"><app-auron-learning (navigate)="setTab($event)"></app-auron-learning></div>
+        } @else if (tab === 'painel') {
+        <div class="column wide"><app-dashboard (open)="setTab($event)"></app-dashboard></div>
+        } @else if (tab === 'lcd') {
+        <div class="column"><app-hardware-tests></app-hardware-tests></div>
+        <div class="column column-wiring"><app-lcd-wiring-panel></app-lcd-wiring-panel></div>
+        } @else if (tab === 'rfid') {
+        <div class="column wide"><app-rfid-test></app-rfid-test></div>
+        } @else if (tab === 'esp') {
+        <div class="column wide"><app-esp-test></app-esp-test></div>
+        } @else if (tab === 'servo') {
+        <div class="column wide"><app-servo-test></app-servo-test></div>
+        } @else if (tab === 'temperatura') {
+        <div class="column wide"><app-temperature></app-temperature></div>
+        } @else if (tab === 'sompc') {
+        <div class="column wide"><app-pc-audio></app-pc-audio></div>
+        } @else if (tab === 'chuva') {
+        <div class="column wide"><app-rain></app-rain></div>
+        } @else {
+        <div class="column">
+        <section class="connection panel" aria-labelledby="connection-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PONTE USB + WI-FI</p>
+          <h1 id="connection-title">Conectar ao computador</h1>
+        </div>
+        <span class="status-dot" [class.online]="connected"></span>
+      </div>
+
+      <p class="help">Conecte o celular e o computador à mesma rede Wi-Fi. Inicie a ponte LUCKY no computador e informe o IP exibido.</p>
+
+      <ion-item class="address-field" lines="none">
+        <ion-input
+          label="IP do computador"
+          label-placement="stacked"
+          placeholder="Ex.: 192.168.1.20"
+          [(ngModel)]="computerAddress"
+          [disabled]="connected"
+          inputmode="url"
+          autocomplete="off"
+        ></ion-input>
+      </ion-item>
+
+      <ion-button expand="block" (click)="toggleConnection()">
+        {{ connected ? 'Desconectar' : 'Conectar' }}
+      </ion-button>
+
+      <p class="connection-status" role="status">{{ statusMessage }}</p>
+    </section>
+
+    <section class="sensor panel" aria-labelledby="sensor-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">SENSOR EM TESTE</p>
+          <h2 id="sensor-title">Distância ultrassônica</h2>
+        </div>
+        <ion-icon name="radio-outline" aria-hidden="true"></ion-icon>
+      </div>
+
+      <div class="reading" aria-live="polite">
+        <span>{{ distance === null ? '--' : (distance | number: '1.1-1') }}</span>
+        <small>cm</small>
+      </div>
+      <p class="help">
+        {{ lastUpdate ? ('Última leitura: ' + (lastUpdate | date: 'HH:mm:ss')) : 'Aguardando leitura do Arduino.' }}
+      </p>
+    </section>
+
+    <section class="panel wiring">
+      <p class="eyebrow">LIGAÇÃO DO HC-SR04</p>
+      <svg viewBox="0 0 380 200" role="img" aria-label="Ligação do HC-SR04 ao Arduino Uno" class="wire-svg">
+        <rect x="8" y="30" width="110" height="160" rx="10" fill="#0d3b8c" stroke="#4fc3f7" stroke-width="2" />
+        <text x="63" y="22" class="wire-title">HC-SR04</text>
+        <rect x="262" y="30" width="110" height="160" rx="10" fill="#0b4f52" stroke="#26c6a6" stroke-width="2" />
+        <text x="317" y="22" class="wire-title">ARDUINO</text>
+        <text x="20" y="64" class="wire-pin">VCC</text>
+        <text x="360" y="64" class="wire-pin right">5V</text>
+        <line x1="118" y1="60" x2="262" y2="60" stroke="#ef5350" stroke-width="4" stroke-linecap="round" />
+        <text x="20" y="104" class="wire-pin">TRIG</text>
+        <text x="360" y="104" class="wire-pin right">A1</text>
+        <line x1="118" y1="100" x2="262" y2="100" stroke="#ffd54f" stroke-width="4" stroke-linecap="round" />
+        <text x="20" y="144" class="wire-pin">ECHO</text>
+        <text x="360" y="144" class="wire-pin right">A2</text>
+        <line x1="118" y1="140" x2="262" y2="140" stroke="#4fc3f7" stroke-width="4" stroke-linecap="round" />
+        <text x="20" y="184" class="wire-pin">GND</text>
+        <text x="360" y="184" class="wire-pin right">GND</text>
+        <line x1="118" y1="180" x2="262" y2="180" stroke="#9e9e9e" stroke-width="4" stroke-linecap="round" />
+      </svg>
+      <p class="note">
+        O programa central do LUCKY já inclui o sensor. Mantenha a ponte USB aberta no computador.
+        Passe a mão a 10–30 cm da frente do sensor e veja o número mudar.
+      </p>
+    </section>
+        </div>
+        }
+        </div>
+        @if (detail) {
+        <div class="detail-scrim" (click)="closeDetail()">
+          <section class="detail-modal" role="dialog" aria-modal="true" [attr.aria-label]="detailTitle" (click)="$event.stopPropagation()">
+            <header class="detail-head">
+              <h2>{{ detailTitle }}</h2>
+              <button type="button" class="detail-close" aria-label="Fechar" title="Fechar" (click)="closeDetail()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+            </header>
+            <div class="detail-body">
+              @switch (detail) {
+                @case ('lcd') { <div class="detail-cols"><app-hardware-tests></app-hardware-tests><app-lcd-wiring-panel></app-lcd-wiring-panel></div> }
+                @case ('rfid') { <app-rfid-test></app-rfid-test> }
+                @case ('esp') { <app-esp-test></app-esp-test> }
+                @case ('servo') { <app-servo-test></app-servo-test> }
+                @case ('temperatura') { <app-temperature></app-temperature> }
+                @case ('sompc') { <app-pc-audio></app-pc-audio> }
+                @case ('chuva') { <app-rain></app-rain> }
+                @case ('painel') { <app-dashboard (open)="setTab($event)"></app-dashboard> }
+              }
+            </div>
+          </section>
+        </div>
+        }
+      </main>
+    </div>
+  </div>
+  </div>
+</ion-content>

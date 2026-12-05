@@ -1,0 +1,568 @@
+<section class="devices">
+  <header class="dev-head">
+    <div>
+      <p class="eyebrow">DISPOSITIVOS</p>
+      <h1>Dispositivos da casa</h1>
+      <p class="subtitle">Tudo que o LUCKY controla: Arduino, placas Wi-Fi, DVRs e outros aparelhos.</p>
+    </div>
+    <div class="head-side">
+      @if (tuyaStatus?.configured) {
+        <button type="button" class="ghost sync-btn" [disabled]="!!tuyaBusy" (click)="syncTuya()" title="Busca no app Smart Life: aparelhos, nomes, cômodos e cenas"><ion-icon name="sync-outline" [class.spin]="!!tuyaBusy" aria-hidden="true"></ion-icon>{{ tuyaBusy ? 'Sincronizando…' : 'Sincronizar Smart Life' }}</button>
+      }
+      <div class="summary">
+        <span><strong>{{ cards.length }}</strong>dispositivos</span>
+        <span class="ok"><i></i><strong>{{ onlineCount }}</strong>online</span>
+        <span class="bad"><i></i><strong>{{ offlineCount }}</strong>offline</span>
+      </div>
+      <div class="per-row" role="group" aria-label="Cards por linha"><span>Por linha</span>
+        @for (option of perRowOptions; track option) { <button type="button" [class.selected]="perRow === option" [title]="option ? option + ' cards por linha' : 'Automático (ajusta à tela)'" (click)="setPerRow(option)">{{ option || 'Auto' }}</button> }
+      </div>
+      <button type="button" class="primary" (click)="openNew()"><ion-icon name="add" aria-hidden="true"></ion-icon>Adicionar dispositivo</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="filters" role="tablist">
+      @for (item of filters; track item.id) {
+        <button type="button" role="tab" [class.selected]="filter === item.id" [attr.aria-selected]="filter === item.id" (click)="filter = item.id">{{ item.label }} <span>{{ countFor(item.id) }}</span></button>
+      }
+    </div>
+    <div class="tools">
+      @if (tuyaStatus?.configured) { <button type="button" class="ghost group-new" (click)="newGroup()"><ion-icon name="apps-outline" aria-hidden="true"></ion-icon>Criar grupo</button> }
+      @if (rooms.length) {
+        <select [(ngModel)]="room" aria-label="Cômodo">
+          <option value="">Todos os cômodos</option>
+          @for (item of rooms; track item) { <option [value]="item">{{ item }}</option> }
+        </select>
+      }
+      <label class="search"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><input type="search" [(ngModel)]="query" placeholder="Buscar dispositivo…" aria-label="Buscar dispositivo" /></label>
+      <button type="button" class="icon" title="Verificar conexões agora" aria-label="Verificar conexões" (click)="refreshStatus()"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></button>
+    </div>
+  </div>
+
+  <div class="grid" [class.set-cols]="perRow > 0" [class.dense]="perRow >= 5" [style.--cols]="perRow || null">
+    @for (card of filteredCards; track card.id) {
+      <article class="card" [class.builtin]="card.builtIn" [attr.data-online]="card.online" tabindex="0" role="button" [attr.aria-label]="'Detalhes de ' + card.name" (click)="openDetails(card)" (keydown.enter)="openDetails(card)">
+        <div class="card-top">
+          <span class="kind-icon" [class.lit]="card.on"><ion-icon [name]="card.icon || kindInfo(card.kind).icon" aria-hidden="true"></ion-icon><b class="num" [title]="'Diga: editar dispositivo ' + cardNumber(card)">{{ cardNumber(card) }}</b></span>
+          <div class="card-title">
+            <h3 [title]="card.name">{{ card.name }}</h3>
+            <small>{{ card.typeLabel || kindInfo(card.kind).label }}@if (card.room) { · {{ card.room }} }</small>
+          </div>
+          @if (card.group; as g) {
+            <button type="button" class="master" [class.on]="card.on" (click)="$event.stopPropagation(); groupPower(g, !card.on)" [title]="card.on ? 'Desligar o grupo' : 'Ligar o grupo'" [attr.aria-label]="card.on ? 'Desligar o grupo' : 'Ligar o grupo'"><ion-icon name="power" aria-hidden="true"></ion-icon></button>
+          } @else if (card.view?.switches?.length && card.tuya; as t) {
+            <button type="button" class="master" [class.on]="anyOn(card.view!)" [disabled]="!t.online" (click)="$event.stopPropagation(); tuyaAll(t, card.view!, !anyOn(card.view!))" [title]="anyOn(card.view!) ? 'Desligar tudo' : 'Ligar tudo'" [attr.aria-label]="anyOn(card.view!) ? 'Desligar tudo' : 'Ligar tudo'"><ion-icon name="power" aria-hidden="true"></ion-icon></button>
+          } @else {
+            <span class="status" [attr.data-online]="card.online"><i></i>{{ card.online === true ? 'Online' : card.online === false ? 'Offline' : '—' }}</span>
+          }
+        </div>
+
+        @if (card.view && card.tuya; as t) {
+          <div class="tuya-controls" (click)="$event.stopPropagation()">
+            @if (card.view.switches.length) {
+              <div class="keys" [attr.data-count]="card.view.switches.length">
+                @for (sw of card.view.switches; track sw.code; let i = $index) {
+                  <button type="button" class="key" [class.on]="sw.on" [attr.data-color]="i % 6" [attr.aria-pressed]="sw.on" [disabled]="!t.online" (click)="tuyaSet(t, sw.code, 'toggle')" [title]="sw.label + (sw.on ? ' — desligar' : ' — ligar')">
+                    <span class="dot"><ion-icon name="power" aria-hidden="true"></ion-icon></span>
+                    <strong>{{ sw.label }}</strong>
+                    <small>{{ sw.on ? 'Ligado' : 'Desligado' }}</small>
+                  </button>
+                }
+              </div>
+              @if (!t.online) { <p class="offline-note">Offline no app Smart Life</p> }
+            }
+            @if (card.view.brightness; as b) {
+              <label class="bright"><ion-icon name="sunny-outline" aria-hidden="true"></ion-icon>
+                <input type="range" min="1" max="100" [value]="brightnessPercent(card.view)" [disabled]="!t.online" (change)="setBrightness(t, card.view, $any($event.target).value)" aria-label="Brilho" />
+                <span>{{ brightnessPercent(card.view) }}%</span>
+              </label>
+            }
+            @if (card.view.curtain; as c) {
+              <div class="curtain">
+                <button type="button" (click)="tuyaSet(t, c.code, 'open')" [disabled]="!t.online"><ion-icon name="chevron-up" aria-hidden="true"></ion-icon>Abrir</button>
+                <button type="button" (click)="tuyaSet(t, c.code, 'stop')" [disabled]="!t.online"><ion-icon name="pause" aria-hidden="true"></ion-icon>Parar</button>
+                <button type="button" (click)="tuyaSet(t, c.code, 'close')" [disabled]="!t.online"><ion-icon name="chevron-down" aria-hidden="true"></ion-icon>Fechar</button>
+                @if (c.position !== undefined) { <span>{{ c.position }}%</span> }
+              </div>
+            }
+          </div>
+        } @else {
+        <div class="conn">
+          <span class="badge"><ion-icon [name]="connectionInfo(card.connection).icon" aria-hidden="true"></ion-icon>{{ connectionInfo(card.connection).label }}</span>
+          <code>{{ card.address }}</code>
+          @if (card.latency) { <span class="latency">{{ card.latency }} ms</span> }
+        </div>
+        <p class="detail">{{ card.detail }}</p>
+        }
+
+        <div class="components">
+          @for (component of card.components.slice(0, 8); track component.name) {
+            <span class="comp" [attr.data-tone]="component.tone">{{ component.name }}@if (component.value) { <strong>{{ component.value }}</strong> }</span>
+          }
+          @if (!card.components.length && !card.view) { <span class="comp empty">sem componentes cadastrados</span> }
+        </div>
+
+        <div class="card-actions" (click)="$event.stopPropagation()">
+          <button type="button" class="link" (click)="openDetails(card)" title="Detalhes"><ion-icon name="open-outline" aria-hidden="true"></ion-icon><span>Detalhes</span></button>
+          @if (card.builtIn === 'dvr') {
+            <button type="button" class="link" (click)="go('cameras')" title="Ver câmeras"><ion-icon name="videocam-outline" aria-hidden="true"></ion-icon><span>Câmeras</span></button>
+            <span class="fixed" title="Gerenciado na tela Câmeras"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon><span>Câmeras</span></span>
+          } @else if (card.tuya; as t) {
+            <button type="button" class="fixed as-link" title="Abrir Smart Life" (click)="openNew(); openTuya()"><ion-icon name="cloud-outline" aria-hidden="true"></ion-icon><span>Smart Life</span></button>
+          } @else if (card.builtIn === 'central') {
+            <span class="fixed" title="Dispositivo fixo"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon><span>Fixo</span></span>
+          } @else if (card.device; as device) {
+            @if (device.platform && device.platform !== 'none') {
+              <button type="button" class="power" [class.on]="card.on" [attr.aria-pressed]="card.on" (click)="powerDevice(device, 'toggle')" [title]="card.on ? 'Desligar' : 'Ligar'"><ion-icon name="power" aria-hidden="true"></ion-icon><span>{{ card.on === true ? 'Ligado' : card.on === false ? 'Desligado' : 'Ligar/desligar' }}</span></button>
+            }
+            <button type="button" class="link" (click)="edit(device)" title="Editar"><ion-icon name="create-outline" aria-hidden="true"></ion-icon><span>Editar</span></button>
+            <button type="button" class="link danger" (click)="remove(device)" title="Excluir"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon><span>Excluir</span></button>
+          }
+        </div>
+      </article>
+    }
+    <button type="button" class="new-card" (click)="openNew()"><ion-icon name="add-circle-outline" aria-hidden="true"></ion-icon><strong>Adicionar dispositivo</strong><small>ESP32, ESP8266, Arduino, Wi-Fi, câmera IP…</small></button>
+  </div>
+
+  <!-- ================= MODAL: DETALHES ================= -->
+  @if (detailCard; as d) {
+    <div class="scrim" (click)="detailId = null">
+      <section class="modal details" [class.wide]="d.builtIn === 'central'" role="dialog" aria-modal="true" [attr.aria-label]="'Detalhes de ' + d.name" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <span class="kind-icon"><ion-icon [name]="d.icon || kindInfo(d.kind).icon" aria-hidden="true"></ion-icon></span>
+          <div><h2>{{ d.name }}</h2><small>{{ d.typeLabel || kindInfo(d.kind).label }}@if (d.room) { · {{ d.room }} }</small></div>
+          <span class="status" [attr.data-online]="d.online"><i></i>{{ d.online === true ? 'Online' : d.online === false ? 'Offline' : '—' }}</span>
+          <button type="button" class="icon" aria-label="Atualizar" title="Verificar agora" (click)="refreshStatus()"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></button>
+          <button type="button" class="icon" aria-label="Fechar" (click)="detailId = null"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+        <div class="modal-body">
+          <div class="facts">
+            <div><small>Conexão</small><strong><ion-icon [name]="connectionInfo(d.connection).icon" aria-hidden="true"></ion-icon>{{ connectionInfo(d.connection).label }}</strong></div>
+            <div><small>Endereço</small><strong><code>{{ d.address }}</code></strong></div>
+            <div><small>Situação</small><strong>{{ d.detail }}</strong></div>
+            <div><small>Resposta</small><strong>{{ d.latency ? d.latency + ' ms' : '—' }}</strong></div>
+            <div><small>Última verificação</small><strong>{{ lastCheck ? (lastCheck | date: 'HH:mm:ss') : '—' }}</strong></div>
+            <div class="room-fact"><small>Cômodo</small>
+              @if (d.tuya && roomEdit?.deviceId === d.tuya.id) {
+                <span class="room-edit">
+                  <select [(ngModel)]="roomEdit!.value" aria-label="Cômodo">
+                    <option value="">Sem cômodo</option>
+                    @for (item of rooms; track item) { <option [value]="item">{{ item }}</option> }
+                    <option value="__new">Novo cômodo…</option>
+                  </select>
+                  @if (roomEdit!.value === '__new') { <input type="text" maxlength="30" [(ngModel)]="roomEdit!.custom" placeholder="Nome do cômodo" (keydown.enter)="saveRoom()" /> }
+                  <button type="button" class="mini-ok" (click)="saveRoom()" aria-label="Salvar cômodo"><ion-icon name="checkmark" aria-hidden="true"></ion-icon></button>
+                  <button type="button" class="mini-x" (click)="roomEdit = null" aria-label="Cancelar"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+                </span>
+              } @else {
+                <strong>{{ d.room || '—' }}@if (d.tuya) { <button type="button" class="mini-link" (click)="startRoomEdit(d.tuya)">mudar</button> }</strong>
+              }
+            </div>
+          </div>
+          <div class="field">Componentes e leituras
+            <div class="readings">
+              @for (component of d.components; track component.name) {
+                <div class="reading" [attr.data-tone]="component.tone"><small>{{ component.name }}</small><strong>{{ component.value || 'instalado' }}</strong></div>
+              }
+              @if (!d.components.length) { <p class="muted">{{ d.view ? 'Sem leituras para este aparelho.' : 'Nenhum componente cadastrado. Use “Editar” para adicionar.' }}</p> }
+            </div>
+          </div>
+          @if (d.group; as g) {
+            <div class="field">Grupo
+              <div class="group-panel">
+                <div class="group-members">
+                  @for (state of groupStates(g); track $index) { <span class="member" [class.on]="state.on"><i></i>{{ state.label }}</span> }
+                </div>
+                <div class="group-actions">
+                  <button type="button" (click)="groupPower(g, true)"><b>ON</b><small>Ligar tudo</small></button>
+                  <button type="button" (click)="groupPower(g, false)"><b>OFF</b><small>Desligar tudo</small></button>
+                </div>
+              </div>
+            </div>
+          }
+          @if (d.view && d.tuya; as t) {
+            <div class="field">Controles
+              <div class="tuya-controls big">
+                @if (d.view.switches.length) {
+                  <div class="panel" [attr.data-count]="d.view.switches.length">
+                    @for (sw of d.view.switches; track sw.code) {
+                      <button type="button" class="rocker" [class.on]="sw.on" [attr.aria-pressed]="sw.on" [disabled]="!t.online" (click)="tuyaSet(t, sw.code, 'toggle')" [title]="sw.on ? 'Desligar' : 'Ligar'">
+                        <span class="plate"><i class="led"></i></span>
+                        <strong>{{ sw.label }}</strong><small>{{ sw.on ? 'Ligado' : 'Desligado' }}</small>
+                      </button>
+                    }
+                  </div>
+                  <div class="panel-actions">
+                    @if (d.view.switches.length > 1) {
+                      <button type="button" (click)="tuyaAll(t, d.view, true)" [disabled]="!t.online"><b>ON</b><small>Ligar tudo</small></button>
+                    }
+                    @if (hasTimer(d.view)) {
+                      <div class="timer">
+                        <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+                        @if (d.view.switches.length > 1) {
+                          <select [ngModel]="timerKey || firstTimer(d.view)" (ngModelChange)="timerKey = $event" aria-label="Tecla do temporizador">@for (sw of d.view.switches; track sw.code) { @if (sw.timer) { <option [value]="sw.code">{{ sw.label }}</option> } }</select>
+                        }
+                        <select [(ngModel)]="timerMinutes" aria-label="Minutos">
+                          @for (m of [1, 5, 10, 15, 30, 60, 120, 240]; track m) { <option [ngValue]="m">{{ m < 60 ? m + ' min' : m / 60 + ' h' }}</option> }
+                          <option [ngValue]="0">Cancelar</option>
+                        </select>
+                        <button type="button" class="test" (click)="setTimer(t, d.view)" [disabled]="!t.online">Temporizador</button>
+                      </div>
+                    }
+                    @if (d.view.switches.length > 1) {
+                      <button type="button" (click)="tuyaAll(t, d.view, false)" [disabled]="!t.online"><b>OFF</b><small>Desligar tudo</small></button>
+                    }
+                  </div>
+                  @if (tuyaMessage) { <p class="test-result" data-online="true"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ tuyaMessage }}</p> }
+                }
+                @if (d.view.brightness) {
+                  <label class="bright"><ion-icon name="sunny-outline" aria-hidden="true"></ion-icon><input type="range" min="1" max="100" [value]="brightnessPercent(d.view)" (change)="setBrightness(t, d.view, $any($event.target).value)" aria-label="Brilho" /><span>{{ brightnessPercent(d.view) }}%</span></label>
+                }
+                @if (d.view.curtain; as c) {
+                  <div class="curtain">
+                    <button type="button" (click)="tuyaSet(t, c.code, 'open')"><ion-icon name="chevron-up" aria-hidden="true"></ion-icon>Abrir</button>
+                    <button type="button" (click)="tuyaSet(t, c.code, 'stop')"><ion-icon name="pause" aria-hidden="true"></ion-icon>Parar</button>
+                    <button type="button" (click)="tuyaSet(t, c.code, 'close')"><ion-icon name="chevron-down" aria-hidden="true"></ion-icon>Fechar</button>
+                  </div>
+                }
+              </div>
+              @if (powerError) { <p class="test-result"><ion-icon name="close-circle" aria-hidden="true"></ion-icon>{{ powerError }}</p> }
+            </div>
+          }
+          @if (d.device; as dev) {
+            @if (dev.platform && dev.platform !== 'none') {
+              <div class="field">Controle ({{ platformInfo(dev.platform).label }})
+                <div class="power-row">
+                  <button type="button" class="test" (click)="powerDevice(dev, 'on')"><ion-icon name="power" aria-hidden="true"></ion-icon>Ligar</button>
+                  <button type="button" class="test" (click)="powerDevice(dev, 'off')"><ion-icon name="power-outline" aria-hidden="true"></ion-icon>Desligar</button>
+                  <button type="button" class="test" (click)="powerDevice(dev, 'toggle')"><ion-icon name="swap-horizontal-outline" aria-hidden="true"></ion-icon>Alternar</button>
+                  @for (command of dev.commands ?? []; track $index) { @if (command.label && command.url) { <button type="button" class="test" (click)="runCommand(dev, $index)"><ion-icon name="flash-outline" aria-hidden="true"></ion-icon>{{ command.label }}</button> } }
+                  <span class="state" [attr.data-on]="d.on">{{ d.on === true ? 'Ligado agora' : d.on === false ? 'Desligado agora' : 'Estado desconhecido' }}</span>
+                </div>
+                @if (powerError) { <p class="test-result"><ion-icon name="close-circle" aria-hidden="true"></ion-icon>{{ powerError }}</p> }
+              </div>
+            }
+          }
+          @if (d.device?.notes) { <div class="field">Observações<p class="notes">{{ d.device!.notes }}</p></div> }
+          @if (d.builtIn === 'central') {
+            <div class="field">Painel completo e testes
+              <div class="embedded"><app-dashboard (open)="go($event)"></app-dashboard></div>
+            </div>
+          }
+        </div>
+        <footer class="modal-foot">
+          @if (d.tuya; as t) { <button type="button" class="ghost" (click)="newGroup(d.view?.switches?.[0]?.code ? { deviceId: t.id, code: d.view!.switches[0].code } : undefined)"><ion-icon name="apps-outline" aria-hidden="true"></ion-icon>Criar grupo</button> }
+          @if (d.group; as g) {
+            <button type="button" class="ghost danger" (click)="removeGroup(g)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon>Excluir grupo</button>
+            <button type="button" class="primary" (click)="detailId = null; editGroup(g)"><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Editar grupo</button>
+          }
+          @if (d.builtIn === 'dvr') { <button type="button" class="primary" (click)="go('cameras')"><ion-icon name="videocam-outline" aria-hidden="true"></ion-icon>Ver câmeras</button> }
+          @if (d.device; as device) {
+            <button type="button" class="ghost danger" (click)="detailId = null; remove(device)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon>Excluir</button>
+            <button type="button" class="primary" (click)="detailId = null; edit(device)"><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Editar</button>
+          }
+          <button type="button" class="ghost" (click)="detailId = null">Fechar</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  <!-- ================= MODAL: ADICIONAR / EDITAR ================= -->
+  @if (form; as f) {
+    <div class="scrim" (click)="form = null">
+      <section class="modal" role="dialog" aria-modal="true" [attr.aria-label]="formIsNew ? 'Adicionar dispositivo' : 'Editar dispositivo'" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <span class="kind-icon"><ion-icon [name]="kindInfo(f.kind).icon" aria-hidden="true"></ion-icon></span>
+          <div><h2>{{ formIsNew ? 'Adicionar dispositivo' : 'Editar ' + f.name }}</h2><small>{{ !formIsNew || addTab === 'manual' ? kindInfo(f.kind).hint : addTab === 'scan' ? 'Escolha um aparelho achado na sua rede' : (tuyaStatus?.configured ? 'Smart Life conectado · ' + tuyaStatus!.accessId : 'Vincule o app Smart Life ao LUCKY') }}</small></div>
+          <button type="button" class="icon" aria-label="Fechar" (click)="form = null"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+        @if (formIsNew) {
+          <nav class="add-tabs" role="tablist" aria-label="Como adicionar">
+            <button type="button" role="tab" [class.selected]="addTab === 'manual'" [attr.aria-selected]="addTab === 'manual'" (click)="addTab = 'manual'"><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Manual</button>
+            <button type="button" role="tab" [class.selected]="addTab === 'scan'" [attr.aria-selected]="addTab === 'scan'" (click)="openScan()"><ion-icon name="wifi-outline" aria-hidden="true"></ion-icon>Procurar na rede</button>
+            <button type="button" role="tab" [class.selected]="addTab === 'tuya'" [attr.aria-selected]="addTab === 'tuya'" (click)="openTuya()"><ion-icon name="cloud-outline" aria-hidden="true"></ion-icon>Smart Life@if (tuyaStatus?.configured) { <i class="dot"></i> }</button>
+          </nav>
+        }
+
+        @if (formIsNew && addTab === 'scan') {
+        <div class="modal-body">
+          <div class="scan-head">
+            <span>{{ scanResult ? 'Rede ' + scanResult.subnets.join(', ') + ' · ' + scanResult.devices.length + ' encontrados' : 'Procura ESP32/ESP8266, Tasmota, Shelly, ESPHome, WLED, Smart Life e câmeras na sua rede.' }}</span>
+            <div class="scan-actions">
+              <button type="button" class="test" [disabled]="scanning" (click)="openScan(true)"><ion-icon name="refresh-outline" [class.spin]="scanning" aria-hidden="true"></ion-icon>{{ scanResult ? 'Procurar de novo' : 'Procurar' }}</button>
+              @if (syncCandidates.length) { <button type="button" class="primary small" (click)="syncAll()"><ion-icon name="sync-outline" aria-hidden="true"></ion-icon>Sincronizar tudo ({{ syncCandidates.length }})</button> }
+            </div>
+          </div>
+          @if (syncMessage) { <p class="test-result" data-online="true"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ syncMessage }}</p> }
+          @if (scanning) {
+            <div class="scanning"><ion-icon name="sync-outline" class="spin" aria-hidden="true"></ion-icon><strong>Procurando na rede…</strong><small>Leva uns 10 segundos.</small></div>
+          } @else if (scanError) {
+            <p class="test-result"><ion-icon name="close-circle" aria-hidden="true"></ion-icon>{{ scanError }}</p>
+          } @else if (scanResult) {
+            <ul class="found">
+              @for (item of scanResult.devices; track item.ip) {
+                <li>
+                  <span class="kind-icon small"><ion-icon [name]="kindInfo(item.kind).icon" aria-hidden="true"></ion-icon></span>
+                  <div class="found-main"><strong>{{ item.name || item.label }}</strong><small>{{ item.label }}@if (item.vendor) { · {{ item.vendor }} }</small></div>
+                  <code>{{ item.ip }}</code>
+                  <small class="mac">{{ item.mac || '—' }}</small>
+                  @if (alreadyAdded(item); as note) { <span class="added">{{ note }}</span> }
+                  @else { <button type="button" class="test" (click)="addFound(item)"><ion-icon name="add" aria-hidden="true"></ion-icon>Adicionar</button> }
+                </li>
+              }
+            </ul>
+            @if (scanResult.devices.some((item) => item.label.startsWith('Tuya'))) {
+              <p class="tip"><ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>Achei aparelhos Smart Life. Para ligar/desligar pelo LUCKY, conecte o <button type="button" class="inline" (click)="openTuya()">Smart Life</button>.</p>
+            }
+          }
+        </div>
+        } @else if (formIsNew && addTab === 'tuya') {
+        <div class="modal-body">
+          @if (tuyaError) { <p class="test-result"><ion-icon name="close-circle" aria-hidden="true"></ion-icon>{{ tuyaError }}</p> }
+          @if (tuyaMessage) { <p class="test-result" data-online="true"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ tuyaMessage }}</p> }
+          @if (!tuyaStatus?.configured) {
+            @if (tuyaStatus?.canRestore) {
+              <div class="restore">
+                <ion-icon name="key-outline" aria-hidden="true"></ion-icon>
+                <div><strong>As suas chaves estão guardadas neste PC.</strong><small>É só reconectar; não precisa colar nada.</small></div>
+                <div class="restore-actions">
+                  <button type="button" class="primary" [disabled]="!!tuyaBusy" (click)="restoreTuya()"><ion-icon name="link-outline" aria-hidden="true"></ion-icon>Reconectar</button>
+                  <button type="button" class="link-quiet danger" (click)="forgetTuya()">excluir chaves</button>
+                </div>
+              </div>
+            }
+            <div class="guide">
+              <p class="guide-lead">Leva uns 10 minutos e é feito <strong>uma vez só</strong>. Seus aparelhos continuam no app Smart Life; nada precisa ser pareado de novo.</p>
+              <ol class="guide-steps">
+                <li>
+                  <div class="step-head"><b>1</b><strong>Crie a conta de desenvolvedor da Tuya</strong></div>
+                  <p>A conta do app Smart Life <strong>não</strong> entra no site: crie uma conta nova com seu e-mail. Clique em <em>Get Verification Code</em>, pegue o código no e-mail (veja também Spam/Promoções), crie uma senha e, em <em>Organization Name</em>, coloque qualquer nome.</p>
+                  <div class="step-links">
+                    <a href="https://auth.tuya.com/register" target="_blank" rel="noopener"><ion-icon name="person-add-outline" aria-hidden="true"></ion-icon>Criar conta</a>
+                    <a href="https://auth.tuya.com/" target="_blank" rel="noopener" class="soft"><ion-icon name="log-in-outline" aria-hidden="true"></ion-icon>Já tenho conta: entrar</a>
+                  </div>
+                </li>
+                <li>
+                  <div class="step-head"><b>2</b><strong>Crie o projeto Cloud</strong></div>
+                  <p>Clique em <em>Create Cloud Project</em> e preencha: <em>Project Name</em> = Lucky IA · <em>Industry</em> = Smart Home · <em>Development Method</em> = Smart Home · <em>Data Center</em> = <strong>Western America</strong>. Clique em <em>Create</em> e, na tela <em>Authorize API Services</em>, deixe as opções marcadas e clique em <em>Authorize</em>.</p>
+                  <div class="step-links"><a href="https://platform.tuya.com/cloud/" target="_blank" rel="noopener"><ion-icon name="cloud-outline" aria-hidden="true"></ion-icon>Abrir meus projetos</a></div>
+                </li>
+                <li>
+                  <div class="step-head"><b>3</b><strong>Ligue o app Smart Life pelo QR</strong></div>
+                  <p>No projeto, abra a aba <em>Devices</em> → <em>Link App Account</em> → <em>Add App Account</em>. Vai aparecer um QR. <strong>Não use a câmera do celular</strong> (ela abre o Google): abra o app <strong>Smart Life → Eu → ícone de escanear</strong> (canto de cima) e leia o QR. Deixe <em>Automatic Link</em> e confirme. Seus aparelhos aparecem listados.</p>
+                  <div class="step-links"><a href="https://platform.tuya.com/cloud/" target="_blank" rel="noopener"><ion-icon name="qr-code-outline" aria-hidden="true"></ion-icon>Abrir o projeto (aba Devices)</a></div>
+                </li>
+                <li>
+                  <div class="step-head"><b>4</b><strong>Copie as 2 chaves e cole aqui embaixo</strong></div>
+                  <p>Na aba <em>Overview</em> do projeto: copie o <strong>Access ID/Client ID</strong> (ícone de copiar) e o <strong>Access Secret/Client Secret</strong> (clique no olho para mostrar). Cole nos campos abaixo, deixe a região <em>América</em> e clique em <strong>Conectar</strong>.</p>
+                </li>
+              </ol>
+              <p class="tip"><ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>Travou em algum passo? Pergunte ao Lucky ou mande um print da tela.</p>
+            </div>
+            <div class="cols">
+              <label class="field">Access ID / Client ID<input type="text" [(ngModel)]="tuyaForm.accessId" autocomplete="off" placeholder="Ex.: 7hqk3x…" /></label>
+              <label class="field">Access Secret / Client Secret<span class="secret"><input [type]="showSecret ? 'text' : 'password'" [(ngModel)]="tuyaForm.accessSecret" autocomplete="off" placeholder="••••••••" /><button type="button" class="eye" [attr.aria-label]="showSecret ? 'Esconder' : 'Mostrar'" [title]="showSecret ? 'Esconder' : 'Mostrar'" (click)="showSecret = !showSecret; $event.preventDefault()"><ion-icon [name]="showSecret ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon></button></span></label>
+            </div>
+            <label class="field">Data center (região do projeto)
+              <select [(ngModel)]="tuyaForm.region">@for (region of tuyaStatus?.regions ?? []; track region.id) { <option [value]="region.id">{{ region.label }}</option> }</select>
+            </label>
+            <p class="tip"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>As chaves ficam só neste PC, cifradas pelo Windows (como as senhas do DVR).</p>
+          } @else {
+            <div class="tuya-summary">
+              <div><strong>{{ tuya.devices.length }}</strong><small>aparelhos</small></div>
+              <div><strong>{{ tuya.scenes.length }}</strong><small>cenas</small></div>
+              <div><strong>{{ tuya.automations.length }}</strong><small>automações</small></div>
+            </div>
+            <label class="auto-sync">
+              <input type="checkbox" [checked]="tuyaStatus?.autoSync !== false" (change)="setAutoSync($any($event.target).checked)" />
+              <span><strong>Sincronizar automaticamente</strong><small>A cada 5 minutos o LUCKY confere o app Smart Life: aparelhos novos ou removidos, nomes, cômodos e cenas. Mudou algo no app? Também dá para clicar em <em>Sincronizar tudo agora</em>.</small></span>
+            </label>
+            @if (tuyaStatus?.lastSyncResult; as last) { <p class="tip"><ion-icon name="time-outline" aria-hidden="true"></ion-icon>Última sincronização ({{ last.reason }}) às {{ last.at | date: 'HH:mm' }}: {{ describeSync(last) }}</p> }
+            <p class="tip"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>Aqui ficam só os <strong>aparelhos</strong> (eles aparecem como cards em Dispositivos). As <strong>cenas</strong> e <strong>automações</strong> do app vão para a tela <strong>Automação</strong>.</p>
+            @if (tuya.scenes.length) {
+              <div class="scene-import">
+                <ion-icon name="flash-outline" aria-hidden="true"></ion-icon>
+                <div><strong>{{ tuya.scenes.length }} {{ tuya.scenes.length === 1 ? 'cena' : 'cenas' }} no app Smart Life</strong><small>Importe para usar por botão e por voz (“Lucky, modo …”).</small></div>
+                <button type="button" class="primary small" [disabled]="!!tuyaBusy" (click)="importTuyaScenes()"><ion-icon name="download-outline" aria-hidden="true"></ion-icon>Importar para a Automação</button>
+              </div>
+            }
+          }
+        </div>
+        <footer class="modal-foot">
+          @if (tuyaBusy) { <span class="busy"><ion-icon name="sync-outline" class="spin" aria-hidden="true"></ion-icon>{{ tuyaBusy }}</span> }
+          @if (!tuyaStatus?.configured) {
+            <button type="button" class="ghost" (click)="form = null">Cancelar</button>
+            <button type="button" class="primary" [disabled]="!!tuyaBusy || !tuyaForm.accessId || !tuyaForm.accessSecret" (click)="connectTuya()"><ion-icon name="link-outline" aria-hidden="true"></ion-icon>Conectar</button>
+          } @else {
+            <span class="quiet-links">
+              <button type="button" class="link-quiet" (click)="disconnectTuya()" title="Desconectar o Smart Life (as chaves ficam guardadas)">desconectar</button>
+              <button type="button" class="link-quiet danger" (click)="forgetTuya()" title="Excluir as chaves deste PC">excluir chaves</button>
+            </span>
+            <button type="button" class="primary" [disabled]="!!tuyaBusy" (click)="syncTuya()"><ion-icon name="sync-outline" aria-hidden="true"></ion-icon>Sincronizar tudo agora</button>
+          }
+        </footer>
+        } @else {
+        <div class="modal-body">
+          <div class="field">Tipo
+            <div class="kind-grid">
+              @for (kind of kinds; track kind.id) {
+                <button type="button" [class.selected]="f.kind === kind.id" (click)="setKind(kind.id)">
+                  <ion-icon [name]="kind.icon" aria-hidden="true"></ion-icon><strong>{{ kind.label }}</strong><small>{{ kind.hint }}</small>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="cols">
+            <label class="field">Nome<input type="text" maxlength="40" [(ngModel)]="f.name" placeholder="Ex.: Relé da garagem" /></label>
+            <label class="field">Cômodo / local<input type="text" maxlength="30" [(ngModel)]="f.room" placeholder="Ex.: Garagem" list="rooms-list" /></label>
+            <datalist id="rooms-list">@for (item of rooms; track item) { <option [value]="item"></option> }</datalist>
+          </div>
+
+          <div class="field">Conexão
+            <div class="conn-grid">
+              @for (connection of connections; track connection.id) {
+                <button type="button" [class.selected]="f.connection === connection.id" (click)="f.connection = connection.id"><ion-icon [name]="connection.icon" aria-hidden="true"></ion-icon>{{ connection.label }}</button>
+              }
+            </div>
+          </div>
+
+          <div class="cols address">
+            <label class="field">{{ f.connection === 'usb' ? 'Porta USB (COM)' : 'Endereço IP ou nome na rede' }}
+              @if (f.connection === 'usb') {
+                <select [(ngModel)]="f.address">
+                  <option value="">Escolha a porta…</option>
+                  @for (port of serialPorts; track port) { <option [value]="port">{{ port }}</option> }
+                </select>
+              } @else {
+                <input type="text" maxlength="60" [(ngModel)]="f.address" placeholder="Ex.: 192.168.1.50" />
+              }
+            </label>
+            @if (f.connection !== 'usb') {
+              <label class="field">Porta<input type="number" min="1" max="65535" [(ngModel)]="f.port" /></label>
+            }
+            <button type="button" class="test" [disabled]="testing" (click)="testConnection()"><ion-icon [name]="testing ? 'sync-outline' : 'pulse-outline'" [class.spin]="testing" aria-hidden="true"></ion-icon>{{ testing ? 'Testando…' : 'Testar conexão' }}</button>
+          </div>
+          @if (testResult; as r) {
+            <p class="test-result" [attr.data-online]="r.online"><ion-icon [name]="r.online ? 'checkmark-circle' : 'close-circle'" aria-hidden="true"></ion-icon>{{ r.online ? 'Encontrado' : 'Não respondeu' }}: {{ r.detail }}@if (r.latency) { ({{ r.latency }} ms) }</p>
+          }
+
+          @if (f.connection !== 'usb') {
+            <div class="field">Controle pela rede (ligar/desligar)
+              <div class="conn-grid platforms">
+                @for (item of platforms; track item.id) {
+                  <button type="button" [class.selected]="(f.platform || 'none') === item.id" (click)="f.platform = item.id" [title]="item.hint">{{ item.label }}</button>
+                }
+              </div>
+              <small class="hint">{{ platformInfo(f.platform).hint }}</small>
+            </div>
+            @if (f.platform === 'tuya') {
+              @if (tuya.devices.length) {
+                <label class="field">Qual aparelho do Smart Life é este?
+                  <select [(ngModel)]="f.tuyaId">
+                    <option [ngValue]="undefined">Escolha…</option>
+                    @for (item of tuya.devices; track item.id) { <option [ngValue]="item.id">{{ item.name }}{{ item.room ? ' · ' + item.room : '' }}{{ item.id === f.tuyaId ? ' (este)' : '' }}</option> }
+                  </select>
+                </label>
+              } @else {
+                <p class="tip"><ion-icon name="cloud-outline" aria-hidden="true"></ion-icon>{{ f.tuyaId ? 'ID na rede: ' + f.tuyaId + '. ' : '' }}Para ligar/desligar, conecte o <button type="button" class="inline" (click)="openTuya()">Smart Life</button> (uma vez). Os nomes e cômodos do app vêm junto.</p>
+              }
+            }
+            @if (f.platform === 'tasmota' || f.platform === 'shelly') {
+              <label class="field narrow">Canal / relé<input type="number" min="0" max="7" [(ngModel)]="f.channel" placeholder="0" /></label>
+            }
+            @if (f.platform === 'esphome') {
+              <label class="field">ID do switch no ESPHome<input type="text" maxlength="60" [(ngModel)]="f.switchId" placeholder="Ex.: rele_portao" /></label>
+            }
+            @if (f.platform === 'http') {
+              <div class="cols">
+                <label class="field">Endereço para LIGAR<input type="text" maxlength="200" [(ngModel)]="f.onUrl" [placeholder]="'http://' + (f.address || '192.168.1.50') + '/on'" /></label>
+                <label class="field">Endereço para DESLIGAR<input type="text" maxlength="200" [(ngModel)]="f.offUrl" [placeholder]="'http://' + (f.address || '192.168.1.50') + '/off'" /></label>
+              </div>
+              <label class="field">Endereço do ESTADO (opcional)<input type="text" maxlength="200" [(ngModel)]="f.statusUrl" [placeholder]="'http://' + (f.address || '192.168.1.50') + '/status'" /></label>
+              <div class="field">Botões extras (opcional)
+                @for (command of f.commands ?? []; track $index) {
+                  <div class="cols cmd-row">
+                    <input type="text" maxlength="30" [(ngModel)]="command.label" placeholder="Nome (ex.: Abrir portão)" aria-label="Nome do botão" />
+                    <input type="text" maxlength="200" [(ngModel)]="command.url" placeholder="http://…" aria-label="Endereço do botão" />
+                    <button type="button" class="icon" aria-label="Remover botão" (click)="f.commands = (f.commands ?? []).filter((_, i) => i !== $index)"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+                  </div>
+                }
+                <button type="button" class="ghost add-cmd" (click)="f.commands = [...(f.commands ?? []), { label: '', url: '' }]"><ion-icon name="add" aria-hidden="true"></ion-icon>Adicionar botão</button>
+              </div>
+            }
+            @if (f.platform && f.platform !== 'none' && (f.platform !== 'tuya' || tuyaStatus?.configured)) {
+              <button type="button" class="test try" [disabled]="testing" (click)="tryPower(f)"><ion-icon name="power" aria-hidden="true"></ion-icon>Testar ligar/desligar</button>
+            }
+          }
+
+          <div class="field">Componentes e sensores
+            <div class="comp-grid">
+              @for (name of componentCatalog; track name) {
+                <button type="button" [class.selected]="f.components.includes(name)" (click)="toggleComponent(name)"><ion-icon [name]="f.components.includes(name) ? 'checkbox' : 'square-outline'" aria-hidden="true"></ion-icon>{{ name }}</button>
+              }
+            </div>
+            <div class="custom-comp">
+              @for (name of f.components; track name) {
+                @if (!componentCatalog.includes(name)) { <span class="chip">{{ name }}<button type="button" aria-label="Remover" (click)="toggleComponent(name)"><ion-icon name="close" aria-hidden="true"></ion-icon></button></span> }
+              }
+              <input #customComp type="text" maxlength="30" placeholder="Outro componente ↵" (keydown.enter)="addCustomComponent(customComp); $event.preventDefault()" aria-label="Outro componente" />
+            </div>
+          </div>
+
+          <label class="field">Observações<textarea rows="2" maxlength="300" [(ngModel)]="f.notes" placeholder="Ex.: relé no pino 5, aciona o portão"></textarea></label>
+        </div>
+
+        <footer class="modal-foot">
+          @if (saveError) { <span class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ saveError }}</span> }
+          <button type="button" class="ghost" (click)="form = null">Cancelar</button>
+          <button type="button" class="primary" (click)="saveForm()"><ion-icon name="checkmark" aria-hidden="true"></ion-icon>{{ formIsNew ? 'Adicionar' : 'Salvar' }}</button>
+        </footer>
+        }
+      </section>
+    </div>
+  }
+  @if (groupForm; as gf) {
+    <div class="scrim" (click)="groupForm = null">
+      <section class="modal" role="dialog" aria-modal="true" aria-label="Grupo de teclas" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <span class="kind-icon"><ion-icon name="apps-outline" aria-hidden="true"></ion-icon></span>
+          <div><h2>{{ gf.id ? 'Editar grupo' : 'Criar grupo' }}</h2><small>Junte teclas de vários interruptores e ligue/desligue tudo de uma vez (também por voz).</small></div>
+          <button type="button" class="icon" aria-label="Fechar" (click)="groupForm = null"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+        <div class="modal-body">
+          <div class="cols">
+            <label class="field">Nome do grupo<input type="text" maxlength="40" [(ngModel)]="gf.name" placeholder="Ex.: Luzes do jardim" /></label>
+            <label class="field">Cômodo (opcional)<input type="text" maxlength="30" [(ngModel)]="gf.room" placeholder="Ex.: Área externa" list="group-rooms" /></label>
+            <datalist id="group-rooms">@for (item of rooms; track item) { <option [value]="item"></option> }</datalist>
+          </div>
+          <div class="field">Teclas do grupo ({{ gf.members.length }})
+            <div class="group-pick">
+              @for (key of groupableKeys; track key.deviceId + key.code) {
+                <button type="button" [class.selected]="inGroup(key)" (click)="toggleGroupMember(key)">
+                  <ion-icon [name]="inGroup(key) ? 'checkbox' : 'square-outline'" aria-hidden="true"></ion-icon>
+                  <span><strong>{{ key.label }}</strong><small>{{ key.device }}{{ key.room ? ' · ' + key.room : '' }}</small></span>
+                </button>
+              }
+              @if (!groupableKeys.length) { <p class="muted">Conecte o Smart Life para ver as teclas.</p> }
+            </div>
+          </div>
+        </div>
+        <footer class="modal-foot">
+          @if (groupError) { <span class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ groupError }}</span> }
+          <button type="button" class="ghost" (click)="groupForm = null">Cancelar</button>
+          <button type="button" class="primary" (click)="saveGroup()"><ion-icon name="checkmark" aria-hidden="true"></ion-icon>Salvar grupo</button>
+        </footer>
+      </section>
+    </div>
+  }
+  @if (confirmAsk; as ask) { <app-auron-confirm [question]="ask.question" [detail]="ask.detail" [speak]="!ask.clickOnly" [voice]="!ask.clickOnly" (answer)="answerConfirm($event)"></app-auron-confirm> }
+  @if (toast; as msg) {
+    <div class="toast" role="status">
+      <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon><span>{{ msg.text }}</span>
+      @if (msg.action) { <button type="button" (click)="toast = null; form = null; navigate.emit(msg.action.target)">{{ msg.action.label }}</button> }
+      <button type="button" class="x" aria-label="Fechar aviso" (click)="toast = null"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+    </div>
+  }
+</section>

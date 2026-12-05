@@ -1,0 +1,457 @@
+<section class="camera-monitor">
+  <header class="camera-heading">
+    <div><p class="eyebrow">MONITORAMENTO</p><h1>Câmeras</h1><p class="subtitle">Mosaico ao vivo · arraste as telas para reorganizar (salva sozinho).</p></div>
+    <div class="heading-side">
+      <div class="dvr-chip" [class.online]="configured" [class.warn]="!bridgeOnline" role="status">
+        <span class="chip-dot"></span>
+        <span class="chip-text">{{ !bridgeOnline ? 'Ponte offline' : !configured ? 'Nenhum local' : sites.length === 1 ? sites[0].name : sites.length + ' locais' }}</span>
+        <button type="button" class="chip-action" [class.selected]="settingsOpen" title="Gerenciar locais (casas)" aria-label="Gerenciar locais" (click)="settingsOpen ? closeSettings() : (sites.length ? settingsOpen = true : openSiteForm())"><ion-icon [name]="configured ? 'settings-outline' : 'add-outline'" aria-hidden="true"></ion-icon>@if (!configured) {<span>Adicionar</span>}</button>
+      </div>
+      <div class="camera-summary"><span class="summary-dot" [class.active]="onlineCount > 0"></span><strong [class.online]="onlineCount > 0">{{ onlineCount }} online</strong><i></i><span>{{ offlineCount }} sem sinal</span></div>
+    </div>
+  </header>
+
+  @if (sites.length) {
+    <nav class="site-tabs" aria-label="Locais">
+      @if (multiSite) {
+        <button type="button" [class.selected]="siteFilter === 'all'" (click)="setSiteFilter('all')"><ion-icon name="grid-outline" aria-hidden="true"></ion-icon>Todos os locais <span>{{ cameras.length }}</span></button>
+      }
+      @for (site of sites; track site.slot) {
+        <button type="button" [class.selected]="siteFilter === site.slot || (!multiSite && siteFilter === 'all')" (click)="setSiteFilter(site.slot)">
+          <ion-icon name="home-outline" aria-hidden="true"></ion-icon>{{ site.name }} <span [class.ok]="siteOnline(site) > 0">{{ siteOnline(site) }}/{{ site.channelCount }}</span>
+        </button>
+      }
+      <button type="button" class="add-site" (click)="openSiteForm()"><ion-icon name="add-outline" aria-hidden="true"></ion-icon>Adicionar local</button>
+    </nav>
+  }
+
+  @if (settingsOpen || message || !bridgeOnline) {
+  <section class="camera-connection" aria-label="Locais e DVRs">
+    @if (settingsOpen) {
+      @if (sites.length && !siteForm) {
+        <div class="site-list">
+          @for (site of sites; track site.slot) {
+            <div class="site-row">
+              <ion-icon name="home-outline" aria-hidden="true"></ion-icon>
+              <span class="site-main"><strong>{{ site.name }}</strong><small>DVR {{ site.host }}{{ site.rtspPort !== 554 ? ':' + site.rtspPort : '' }} · {{ site.channelCount }} canais · câmeras {{ site.firstChannel }}–{{ site.firstChannel + site.channelCount - 1 }}</small></span>
+              <span class="site-status" [class.ok]="siteOnline(site) > 0"><i></i>{{ siteOnline(site) }} online</span>
+              <button type="button" class="link-button" (click)="openSiteForm(site)"><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Editar</button>
+              <button type="button" class="icon-button small danger" title="Remover local" [attr.aria-label]="'Remover ' + site.name" [disabled]="connecting" (click)="removeSite(site)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon></button>
+            </div>
+          }
+          <div class="site-list-actions">
+            <button type="button" class="confirm-ok" (click)="openSiteForm()"><ion-icon name="add-outline" aria-hidden="true"></ion-icon>Adicionar local</button>
+            <button type="button" class="confirm-cancel" (click)="closeSettings()">Fechar</button>
+          </div>
+        </div>
+      }
+      @if (siteForm; as form) {
+        <form class="site-form" (ngSubmit)="saveSite()">
+          <h3>{{ editingSite ? 'Editar ' + editingSite.name : 'Novo local' }}</h3>
+          <div class="camera-config">
+            <label>Nome do local<input name="siteName" type="text" [(ngModel)]="form.name" maxlength="40" placeholder="Ex.: Casa da praia" required /></label>
+            <label>Endereço do DVR<input name="siteHost" type="text" [(ngModel)]="form.host" autocomplete="off" placeholder="IP, DDNS ou IP Tailscale" required /></label>
+            <label>Porta RTSP<input name="sitePort" type="number" min="1" max="65535" [(ngModel)]="form.rtspPort" /></label>
+            <label>Usuário<input name="siteUser" type="text" [(ngModel)]="form.username" autocomplete="username" required /></label>
+            <label>Senha<span class="password-input"><input name="sitePassword" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="form.password" autocomplete="current-password" [placeholder]="editingSite ? 'Deixe vazio para manter' : ''" [required]="!editingSite" /><button type="button" class="password-toggle" [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword"><ion-icon [name]="showPassword ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon></button></span></label>
+            <label>Canais<select name="siteChannels" [(ngModel)]="form.channelCount">@for (count of channelOptions; track count) { <option [ngValue]="count">{{ count }} canais</option> }</select></label>
+          </div>
+          @if (siteFormError) { <p class="connection-message error" role="alert">{{ siteFormError }}</p> }
+          <p class="config-note">A senha fica salva só neste PC, cifrada pelo Windows. Para um DVR em outra casa, use o IP da VPN (Tailscale) ou o endereço DDNS com a porta liberada no roteador de lá.</p>
+          <div class="site-list-actions">
+            <button type="submit" class="confirm-ok" [disabled]="connecting || !bridgeOnline">{{ connecting ? 'Conectando…' : editingSite ? 'Salvar alterações' : 'Adicionar local' }}</button>
+            <button type="button" class="confirm-cancel" (click)="sites.length ? (siteForm = null) : closeSettings()">{{ sites.length ? 'Voltar' : 'Cancelar' }}</button>
+          </div>
+        </form>
+      }
+    }
+    @if (message) { <p class="connection-message" role="status">{{ message }}</p> }
+    @if (!bridgeOnline) { <p class="connection-message" role="status">Inicie no PC: <code>node .\bridge\auron-camera-bridge.mjs</code></p> }
+  </section>
+  }
+
+  <section class="camera-toolbar" aria-label="Organizador de telas">
+    <div class="filter-group" role="group" aria-label="Filtrar câmeras">
+      <button type="button" [class.selected]="filter === 'all'" (click)="setFilter('all')">Todas <span>{{ scopedCameras.length }}</span></button>
+      <button type="button" [class.selected]="filter === 'online'" (click)="setFilter('online')">Online <span>{{ onlineCount }}</span></button>
+      <button type="button" [class.selected]="filter === 'offline'" (click)="setFilter('offline')">Offline <span>{{ offlineCount }}</span></button>
+    </div>
+    <div class="camera-controls">
+      <label class="camera-search"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><input type="search" [(ngModel)]="query" (ngModelChange)="page = 0" placeholder="Buscar câmera..." aria-label="Buscar câmera" /></label>
+      <div class="segmented layout-group" role="group" aria-label="Telas por página">
+        @for (option of layoutOptions; track option.size) {
+          <button type="button" [class.selected]="layout === option.size" [attr.aria-pressed]="layout === option.size" [title]="option.size ? option.size + ' tela(s)' : 'Todas as câmeras'" (click)="setLayout(option.size)">
+            @if (option.size) {
+              <span class="layout-glyph" [style.--glyph-cols]="option.columns">@for (cell of range(option.size); track cell) {<i></i>}</span>
+            } @else {
+              <ion-icon name="apps-outline" aria-hidden="true"></ion-icon>
+            }
+            <span class="layout-label">{{ option.label }}</span>
+          </button>
+        }
+      </div>
+      @if (configured && vision?.available) {
+        <button type="button" class="vision-toggle" [class.on]="visionOn" [attr.aria-pressed]="visionOn" [disabled]="visionBusy" title="Detectar pessoas e veículos em movimento" (click)="toggleVision()">
+          <span class="switch" aria-hidden="true"><i></i></span><ion-icon name="scan-outline" aria-hidden="true"></ion-icon>Detecção
+        </button>
+        @if (visionOn) {
+          <div class="segmented mark-group" role="group" aria-label="O que marcar na imagem">
+            <span class="mark-label">Marcar</span>
+            @for (option of markOptions; track option.mode) {
+              <button type="button" [class.selected]="markMode === option.mode" [attr.aria-pressed]="markMode === option.mode" [title]="option.title" (click)="setMarkMode(option.mode)">{{ option.label }}</button>
+            }
+          </div>
+        }
+        <button type="button" class="alerts-button" [class.on]="alertsArmed" title="Alerta sonoro no Arduino ao detectar movimento" (click)="openAlerts()">
+          <ion-icon [name]="alertsArmed ? 'notifications' : 'notifications-outline'" aria-hidden="true"></ion-icon>Alertas<span>{{ alertsSummary }}</span>
+        </button>
+      }
+      <button type="button" class="icon-button" title="Restaurar organização padrão" aria-label="Restaurar organização padrão" (click)="resetOrganizer()"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></button>
+    </div>
+  </section>
+
+  @if (visionOn && vision; as v) {
+    <section class="vision-panel" aria-label="Contagem de movimento por câmera">
+      <header class="vision-head">
+        <div class="vision-intro">
+          <span class="vision-live"><i></i>Analisando</span>
+          <strong>Passaram hoje <span class="grand-total">{{ visionTotal }}</span></strong>
+          <small>Só objetos em movimento · cada um contado uma vez</small>
+        </div>
+        @if (!countsExpanded) {
+          <div class="vision-totals">
+            @for (kind of visionKinds; track kind.key) {
+              <div class="vision-total" [attr.data-kind]="kind.key" [class.zero]="!v.today[kind.key]">
+                <ion-icon [name]="kind.icon" aria-hidden="true"></ion-icon>
+                <strong>{{ v.today[kind.key] || 0 }}</strong>
+                <small>{{ kind.label }}</small>
+              </div>
+            }
+          </div>
+        }
+        <div class="vision-meta">
+          <small>{{ v.analyzedPerSecond }} análises/s · {{ v.inferenceMs }} ms</small>
+          <div class="vision-actions">
+            @if (countsExpanded) {
+              <button type="button" class="link-button" [disabled]="!visionTotal" (click)="resetCounts()"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>Zerar todas</button>
+            }
+            <button type="button" class="expand-button" [attr.aria-expanded]="countsExpanded" (click)="toggleCounts()">{{ countsExpanded ? 'Recolher' : 'Ver por câmera' }}<ion-icon [name]="countsExpanded ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon></button>
+          </div>
+        </div>
+      </header>
+      @if (countsExpanded) {
+      <div class="count-table-wrap">
+        <table class="count-table">
+          <thead>
+            <tr>
+              <th scope="col" class="cam-col">Câmera</th>
+              @for (kind of visionKinds; track kind.key) {
+                <th scope="col" [attr.data-kind]="kind.key"><ion-icon [name]="kind.icon" aria-hidden="true"></ion-icon>{{ kind.label }}</th>
+              }
+              <th scope="col">Total</th>
+              <th scope="col"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (camera of orderedCameras; track camera.channel) {
+              <tr [class.inactive]="camera.status !== 'online'">
+                <th scope="row" class="cam-col">
+                  <button type="button" class="cam-link" (click)="openDetails(camera)"><span class="tile-channel">{{ cameraTag(camera) }}</span><span class="cam-name">{{ camera.name }}</span>@if (alertArmed(camera)) {<ion-icon class="armed" name="notifications" aria-label="Alerta sonoro ativo"></ion-icon>}</button>
+                  @if (movingChips(camera).length) { <span class="now-moving" title="Em movimento agora"><i></i>agora</span> }
+                </th>
+                @for (kind of visionKinds; track kind.key) {
+                  <td [attr.data-kind]="kind.key" [class.zero]="!todayFor(camera, kind.key)">{{ todayFor(camera, kind.key) }}</td>
+                }
+                <td class="total" [class.zero]="!cameraTotal(camera)">{{ cameraTotal(camera) }}</td>
+                <td class="row-actions"><button type="button" class="icon-button small" title="Zerar esta câmera" [attr.aria-label]="'Zerar contagem de ' + camera.name" [disabled]="!cameraTotal(camera)" (click)="resetCounts(camera)"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></button></td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" class="cam-col">Total</th>
+              @for (kind of visionKinds; track kind.key) {
+                <td [attr.data-kind]="kind.key" [class.zero]="!v.today[kind.key]">{{ v.today[kind.key] || 0 }}</td>
+              }
+              <td class="total">{{ visionTotal }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      }
+      @if (v.error) { <p class="vision-error" role="status">{{ v.error }}</p> }
+    </section>
+  }
+
+  <div class="camera-grid" [class.fixed-layout]="layout > 0" [class.single]="layout === 1" [class.dense]="layout === 16" [style.--grid-cols]="layoutColumns || null">
+    @for (camera of visibleCameras; track camera.channel) {
+      <article class="camera-tile" [class.is-online]="camera.status === 'online'" [class.dragging]="draggingChannel === camera.channel" [class.drop-target]="dropTarget === camera.channel && draggingChannel !== camera.channel"
+        draggable="true" (dragstart)="onDragStart(camera, $event)" (dragover)="onDragOver(camera, $event)" (dragleave)="dropTarget = null" (drop)="onDrop(camera, $event)" (dragend)="onDragEnd()">
+        <div class="tile-media" role="button" tabindex="0" (dblclick)="openDetails(camera)" (keydown.enter)="openDetails(camera)" [attr.aria-label]="'Abrir detalhes de ' + camera.name">
+          @if (configured) {
+            <video #cameraPlayer data-role="tile" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, qualityOf(camera))" autoplay muted playsinline (loadeddata)="onFrameLoaded(camera)" (error)="onFrameError(camera)"></video>
+          } @else {
+            <div class="tile-signal disconnected"><ion-icon name="videocam-off-outline" aria-hidden="true"></ion-icon><strong>Desconectado</strong><span>{{ bridgeOnline ? 'Conecte o DVR para ver a imagem' : 'Ponte de vídeo offline' }}</span></div>
+          }
+          @if (visionOn) {
+            <div class="vision-layer" aria-hidden="true">
+              <svg class="vision-trails" viewBox="0 0 100 100" preserveAspectRatio="none">
+                @for (object of syncedObjects(camera, 'tile'); track object.id) {
+                  <polyline [attr.data-kind]="object.kind" [attr.points]="trailPoints(object)" vector-effect="non-scaling-stroke" />
+                }
+              </svg>
+              @for (object of syncedObjects(camera, 'tile'); track object.id) {
+                <div class="vision-box" [class.static]="!object.moving" [attr.data-kind]="object.kind" [style.left.%]="object.box[0] * 100" [style.top.%]="object.box[1] * 100" [style.width.%]="object.box[2] * 100" [style.height.%]="object.box[3] * 100"><span>{{ kindLabel(object.kind) }} #{{ object.id }}</span><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
+              }
+            </div>
+          }
+          @if (configured && camera.status !== 'online') {
+            <div class="tile-signal">
+              @if (camera.error) { <ion-icon name="videocam-off-outline" aria-hidden="true"></ion-icon><span>{{ camera.error }}</span> }
+              @else { <span class="spinner" aria-hidden="true"></span><span>Conectando…</span> }
+            </div>
+          }
+          <div class="tile-top">
+            <span class="tile-channel">{{ cameraTag(camera) }}@if (alertArmed(camera)) {<ion-icon class="armed" name="notifications" title="Alerta sonoro ativo" aria-label="Alerta sonoro ativo"></ion-icon>}</span>
+            <div class="tile-badges">
+              @for (chip of movingChips(camera); track chip.key) {
+                <span class="moving-chip" [attr.data-kind]="chip.key"><ion-icon [name]="chip.icon" aria-hidden="true"></ion-icon>{{ chip.count }}</span>
+              }
+              <span class="live-badge" [class.online]="camera.status === 'online'"><i></i>{{ camera.status === 'online' ? 'AO VIVO' : configured ? 'SEM SINAL' : 'DESCONECTADO' }}</span>
+            </div>
+          </div>
+          <div class="tile-bottom">
+            <div class="tile-title"><strong>{{ camera.name }}</strong>@if (camera.location) {<small>{{ camera.location }}</small>}</div>
+            <div class="tile-actions">
+              <button type="button" class="tile-open" title="Renomear" aria-label="Renomear câmera" (click)="openDetails(camera, true); $event.stopPropagation()"><ion-icon name="create-outline" aria-hidden="true"></ion-icon></button>
+              <button type="button" class="quality-chip" [class.hd]="qualityOf(camera) === 'hd'" [title]="'Qualidade no mosaico: ' + (qualityOf(camera) === 'hd' ? 'HD' : 'SD')" (click)="toggleTileQuality(camera, $event)">{{ qualityOf(camera) === 'hd' ? 'HD' : 'SD' }}</button>
+              <button type="button" class="tile-open" title="Abrir detalhes" aria-label="Abrir detalhes" (click)="openDetails(camera); $event.stopPropagation()"><ion-icon name="expand-outline" aria-hidden="true"></ion-icon></button>
+            </div>
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <div class="empty-state"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><strong>Nenhuma câmera encontrada</strong><span>Altere a busca ou o filtro selecionado.</span></div>
+    }
+    @for (slot of emptySlots; track slot) {
+      <div class="camera-tile empty-slot" aria-hidden="true"><ion-icon name="videocam-outline"></ion-icon></div>
+    }
+  </div>
+
+  @if (pageCount > 1) {
+    <nav class="pager" aria-label="Páginas do mosaico">
+      <button type="button" aria-label="Página anterior" (click)="changePage(-1)"><ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon></button>
+      @for (p of range(pageCount); track p) {
+        <button type="button" class="pager-dot" [class.selected]="p === page" [attr.aria-label]="'Página ' + (p + 1)" [attr.aria-current]="p === page" (click)="page = p">{{ p + 1 }}</button>
+      }
+      <button type="button" aria-label="Próxima página" (click)="changePage(1)"><ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></button>
+    </nav>
+  }
+
+  @if (toast) { <div class="toast" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>{{ toast }}</div> }
+
+  @if (confirmDialog; as dialog) {
+    <div class="dialog-scrim confirm-scrim" (click)="answerConfirm(false)">
+      <section class="confirm-dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="dialog.title" (click)="$event.stopPropagation()">
+        <div class="confirm-icon" [class.danger]="dialog.danger"><ion-icon [name]="dialog.icon" aria-hidden="true"></ion-icon></div>
+        <div class="confirm-text">
+          <h2>{{ dialog.title }}</h2>
+          <p>{{ dialog.message }}</p>
+          @if (dialog.detail) { <small>{{ dialog.detail }}</small> }
+        </div>
+        <footer class="confirm-actions">
+          <button type="button" class="confirm-cancel" (click)="answerConfirm(false)">Cancelar</button>
+          <button type="button" class="confirm-ok" [class.danger]="dialog.danger" (click)="answerConfirm(true)" autofocus>{{ dialog.confirmLabel }}</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (alertsOpen && alertForm; as form) {
+    <div class="dialog-scrim" (click)="closeAlerts()">
+      <section class="alerts-dialog" role="dialog" aria-modal="true" aria-label="Alertas sonoros" (click)="$event.stopPropagation()">
+        <header class="dialog-header">
+          <div class="dialog-title">
+            <ion-icon name="notifications-outline" class="title-icon" aria-hidden="true"></ion-icon>
+            <div><h2>Alertas sonoros</h2><small>O Arduino apita quando a câmera detecta movimento</small></div>
+          </div>
+          <button type="button" class="icon-button" title="Fechar (Esc)" aria-label="Fechar" (click)="closeAlerts()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+
+        <div class="alerts-body">
+          <div class="alerts-master">
+            <button type="button" class="vision-toggle" [class.on]="form.enabled" [attr.aria-pressed]="form.enabled" (click)="form.enabled = !form.enabled; saveAlerts()">
+              <span class="switch" aria-hidden="true"><i></i></span>{{ form.enabled ? 'Alertas ligados' : 'Alertas desligados' }}
+            </button>
+            <span class="arduino-pill" [class.online]="vision?.alerts?.arduinoOnline"><i></i>{{ vision?.alerts?.arduinoOnline ? 'Arduino conectado' : (vision?.alerts?.arduinoError || 'Arduino offline') }}</span>
+            <button type="button" class="test-button" [disabled]="testingAlert" (click)="testAlert()"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon>{{ testingAlert ? 'Tocando…' : 'Testar som' }}</button>
+          </div>
+
+          <fieldset>
+            <legend>Câmeras que disparam o alarme <span class="legend-actions"><button type="button" (click)="setAllAlertChannels(true)">Todas</button><button type="button" (click)="setAllAlertChannels(false)">Nenhuma</button></span></legend>
+            <div class="alert-cameras">
+              @for (camera of orderedCameras; track camera.channel) {
+                <div class="alert-camera" [class.selected]="form.channels.includes(camera.channel)">
+                  <button type="button" class="alert-camera-toggle" [attr.aria-pressed]="form.channels.includes(camera.channel)" (click)="toggleAlertChannel(camera.channel)">
+                    <ion-icon [name]="form.channels.includes(camera.channel) ? 'checkbox' : 'square-outline'" aria-hidden="true"></ion-icon>
+                    <span><strong>{{ camera.name }}</strong><small>{{ cameraTag(camera) }}{{ camera.status === 'online' ? '' : ' · sem sinal' }}</small></span>
+                  </button>
+                  @if (form.channels.includes(camera.channel)) {
+                    <select class="camera-sound" [attr.aria-label]="'Som de ' + camera.name" [value]="channelSound(camera.channel) ?? ''" (change)="setChannelSound(camera.channel, $any($event.target).value)">
+                      <option value="">Som padrão ({{ soundName(form.sound) }})</option>
+                      @for (sound of alertSounds; track sound.id) { <option [value]="sound.id" [selected]="channelSound(camera.channel) === sound.id">{{ sound.id + 1 }}. {{ sound.name }}</option> }
+                    </select>
+                  }
+                </div>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Som do alarme <span class="legend-hint">clique para escolher · ▶ para ouvir no Arduino</span></legend>
+            <div class="sound-grid">
+              @for (sound of alertSounds; track sound.id) {
+                <div class="sound-card" [class.selected]="form.sound === sound.id">
+                  <button type="button" class="sound-pick" [attr.aria-pressed]="form.sound === sound.id" (click)="setDefaultSound(sound.id)">
+                    <ion-icon [name]="sound.icon" aria-hidden="true"></ion-icon>
+                    <span><strong>{{ sound.id + 1 }}. {{ sound.name }}</strong><small>{{ sound.hint }}</small></span>
+                  </button>
+                  <button type="button" class="sound-play" [class.playing]="previewingSound === sound.id" [disabled]="previewingSound !== null" [title]="'Ouvir ' + sound.name" [attr.aria-label]="'Ouvir ' + sound.name" (click)="previewSound(sound.id, $event)"><ion-icon [name]="previewingSound === sound.id ? 'volume-high' : 'play'" aria-hidden="true"></ion-icon></button>
+                </div>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Disparar quando detectar</legend>
+            <div class="alert-kinds">
+              @for (kind of visionKinds; track kind.key) {
+                <button type="button" class="moving-chip" [attr.data-kind]="kind.key" [class.zero]="!form.kinds.includes(kind.key)" [attr.aria-pressed]="form.kinds.includes(kind.key)" (click)="toggleAlertKind(kind.key)"><ion-icon [name]="kind.icon" aria-hidden="true"></ion-icon>{{ kind.label }}</button>
+              }
+            </div>
+          </fieldset>
+
+          <div class="alert-options">
+            <label>Repetições do som
+              <span class="segmented">@for (option of beepOptions; track option) {<button type="button" [class.selected]="form.beeps === option" (click)="form.beeps = option; saveAlerts()">{{ option }}</button>}</span>
+            </label>
+            <label>Intervalo mínimo (por câmera)
+              <select [(ngModel)]="form.cooldownSec" (ngModelChange)="saveAlerts()">
+                @for (option of cooldownOptions; track option) { <option [ngValue]="option">{{ option < 60 ? option + ' segundos' : option / 60 + ' min' }}</option> }
+              </select>
+            </label>
+            <label>Horário
+              <span class="segmented">
+                <button type="button" [class.selected]="form.schedule.mode === 'always'" (click)="form.schedule.mode = 'always'; saveAlerts()">Sempre</button>
+                <button type="button" [class.selected]="form.schedule.mode === 'window'" (click)="form.schedule.mode = 'window'; saveAlerts()">Programado</button>
+              </span>
+            </label>
+            @if (form.schedule.mode === 'window') {
+              <label>Das<input type="time" [(ngModel)]="form.schedule.start" (change)="saveAlerts()" /></label>
+              <label>Até<input type="time" [(ngModel)]="form.schedule.end" (change)="saveAlerts()" /></label>
+            }
+          </div>
+
+          <fieldset>
+            <legend>Últimos alertas</legend>
+            @if (vision?.alerts?.recent?.length) {
+              <ul class="alert-log">
+                @for (entry of vision!.alerts.recent; track entry.at) {
+                  <li [class.failed]="!!entry.error">
+                    <time>{{ entry.at | date: 'HH:mm:ss' }}</time>
+                    <strong>{{ cameraName(entry.channel) }}</strong>
+                    <span class="moving-chip" [attr.data-kind]="entry.kind">{{ kindLabel(entry.kind) }}</span>
+                    <small>{{ entry.error || (entry.sent ? 'Tocou: ' + soundName(entry.sound) : 'Enviando…') }}</small>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="alert-empty">Nenhum alerta ainda.</p>
+            }
+          </fieldset>
+        </div>
+
+        <footer class="alerts-footer">
+          <small>{{ alertNotice || 'As alterações são salvas automaticamente e funcionam mesmo com o app fechado (a ponte de vídeo precisa estar rodando).' }}</small>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (selectedCamera; as camera) {
+    <div class="dialog-scrim" (click)="closeDetails()">
+      <section class="camera-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'Detalhes de ' + camera.name" (click)="$event.stopPropagation()">
+        <header class="dialog-header">
+          @if (editing) {
+            <form class="dialog-edit" (ngSubmit)="saveEdit()">
+              <span class="tile-channel">{{ cameraTag(camera) }}</span>
+              <input name="editName" type="text" [(ngModel)]="editName" maxlength="40" placeholder="Nome da câmera" aria-label="Nome da câmera" autofocus />
+              <input name="editLocation" type="text" [(ngModel)]="editLocation" maxlength="40" placeholder="Local (opcional)" aria-label="Local da câmera" />
+              <button type="submit" class="edit-save"><ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>Salvar</button>
+              <button type="button" class="icon-button" title="Cancelar" aria-label="Cancelar edição" (click)="cancelEdit()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+            </form>
+          } @else {
+            <div class="dialog-title">
+              <span class="tile-channel">{{ cameraTag(camera) }}</span>
+              <h2>{{ camera.name }}</h2>
+              <button type="button" class="rename-button" title="Renomear câmera" aria-label="Renomear câmera" (click)="startEdit()"><ion-icon name="create-outline" aria-hidden="true"></ion-icon></button>
+              <span class="live-badge" [class.online]="camera.status === 'online'"><i></i>{{ camera.status === 'online' ? 'AO VIVO' : 'SEM SINAL' }}</span>
+            </div>
+          }
+          <div class="dialog-tools">
+            <div class="segmented" role="group" aria-label="Qualidade">
+              <button type="button" [class.selected]="detailQuality === 'hd'" [attr.aria-pressed]="detailQuality === 'hd'" (click)="setDetailQuality('hd')">HD</button>
+              <button type="button" [class.selected]="detailQuality === 'sd'" [attr.aria-pressed]="detailQuality === 'sd'" (click)="setDetailQuality('sd')">SD</button>
+            </div>
+            <button type="button" class="icon-button" title="Capturar foto" aria-label="Capturar foto" [disabled]="!configured" (click)="takeSnapshot()"><ion-icon name="camera-outline" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="icon-button" title="Tela cheia" aria-label="Tela cheia" (click)="toggleFullscreen()"><ion-icon name="expand-outline" aria-hidden="true"></ion-icon></button>
+            <button type="button" class="icon-button" title="Fechar (Esc)" aria-label="Fechar detalhes" (click)="closeDetails()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+          </div>
+        </header>
+
+        <div class="dialog-stage" #detailStage>
+          @if (configured) {
+            <video #detailPlayer data-role="detail" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, detailQuality)" autoplay muted playsinline (loadedmetadata)="onDetailMetadata($any($event.target))" (resize)="onDetailMetadata($any($event.target))"></video>
+          } @else {
+            <div class="tile-signal disconnected"><ion-icon name="videocam-off-outline" aria-hidden="true"></ion-icon><strong>Desconectado</strong><span>Conecte o DVR para ver a imagem ao vivo</span></div>
+          }
+          @if (visionOn) {
+            <div class="vision-layer" aria-hidden="true">
+              <svg class="vision-trails" viewBox="0 0 100 100" preserveAspectRatio="none">
+                @for (object of syncedObjects(camera, 'detail'); track object.id) {
+                  <polyline [attr.data-kind]="object.kind" [attr.points]="trailPoints(object)" vector-effect="non-scaling-stroke" />
+                }
+              </svg>
+              @for (object of syncedObjects(camera, 'detail'); track object.id) {
+                <div class="vision-box" [class.static]="!object.moving" [attr.data-kind]="object.kind" [style.left.%]="object.box[0] * 100" [style.top.%]="object.box[1] * 100" [style.width.%]="object.box[2] * 100" [style.height.%]="object.box[3] * 100"><span>{{ kindLabel(object.kind) }} #{{ object.id }} · {{ (object.score * 100).toFixed(0) }}%</span><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
+              }
+            </div>
+          }
+          <button type="button" class="stage-nav prev" aria-label="Câmera anterior" (click)="stepDetails(-1)"><ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon></button>
+          <button type="button" class="stage-nav next" aria-label="Próxima câmera" (click)="stepDetails(1)"><ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></button>
+          <span class="stage-overlay">{{ configured ? 'CANAL ' + camera.channel + ' · ' + (detailQuality === 'hd' ? 'HD' : 'SD') + (detailResolution ? ' · ' + detailResolution : '') : 'DESCONECTADO' }}</span>
+          @if (snapshotNotice) { <span class="stage-notice" role="status">{{ snapshotNotice }}</span> }
+        </div>
+
+        <div class="dialog-details">
+          <span><small>Localização</small><strong>{{ camera.location || '—' }}</strong></span>
+          <span><small>Canal DVR</small><strong>{{ camera.channel }}</strong></span>
+          <span><small>Qualidade</small><strong>{{ detailQuality === 'hd' ? 'HD · stream principal' : 'SD · stream secundário' }}</strong></span>
+          <span><small>Resolução</small><strong>{{ detailResolution || '—' }}</strong></span>
+          @if (visionOn) {
+            <div class="dialog-counts">
+              <small>Passaram hoje nesta câmera</small>
+              <div>
+                @for (kind of visionKinds; track kind.key) {
+                  <span class="moving-chip" [attr.data-kind]="kind.key" [class.zero]="!todayFor(camera, kind.key)"><ion-icon [name]="kind.icon" aria-hidden="true"></ion-icon>{{ todayFor(camera, kind.key) }} <em>{{ kind.label }}</em></span>
+                }
+              </div>
+            </div>
+          }
+          <span class="integration-note">{{ configured ? (camera.error || 'Imagem ao vivo de ' + siteName(camera.site) + '.') : 'Conecte o DVR para iniciar os streams dos canais.' }} <kbd>←</kbd> <kbd>→</kbd> trocam de câmera · <kbd>Esc</kbd> fecha.</span>
+        </div>
+      </section>
+    </div>
+  }
+</section>
