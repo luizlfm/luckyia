@@ -713,6 +713,18 @@ async function handle(request, response) {
     return;
   }
 
+  // Dicionário de pronúncia ("escreve X, fala Y").
+  if (url.pathname === '/tts/pronunciations') {
+    try {
+      if (request.method === 'GET') sendJson(response, 200, tts.pronunciations());
+      else if (request.method === 'POST') { const body = await readJsonBody(request); sendJson(response, 200, tts.setPronunciation(body.word, body.say)); }
+      else sendJson(response, 405, { error: 'Método não suportado' });
+    } catch (error) {
+      sendJson(response, 400, { error: error.message || 'Pronúncia inválida' });
+    }
+    return;
+  }
+
   // ---------- Dispositivos (Arduino, ESP32/Wi-Fi, outros) ----------
   if (request.method === 'GET' && url.pathname === '/devices') {
     try {

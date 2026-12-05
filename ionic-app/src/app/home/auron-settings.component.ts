@@ -68,6 +68,7 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subscription = this.ui.voiceState$.subscribe((state) => { this.voice = { ...state }; this.changeDetector.detectChanges(); });
     void this.load();
+    void this.loadPronunciations();
     this.timer = setInterval(() => void this.load(false, true), 20000);
   }
 
@@ -156,6 +157,57 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
 
   setAlerts(enabled: boolean): void {
     void this.run('alerts', () => firstValueFrom(this.http.post(`${this.bridge}/vision`, { alerts: { enabled } })), enabled ? 'Alertas das câmeras ligados.' : 'Alertas das câmeras desligados.');
+  }
+
+  // ---------- Pronúncia ----------
+  sayCustom: Record<string, string> = {};
+  sayDefaults: Record<string, string> = {};
+  sayWord = '';
+  saySpoken = '';
+  showDefaults = false;
+  private audio?: HTMLAudioElement;
+
+  get sayList(): Array<[string, string]> {
+    return Object.entries(this.sayCustom).sort((a, b) => a[0].localeCompare(b[0]));
+  }
+
+  get defaultList(): Array<[string, string]> {
+    return Object.entries(this.sayDefaults).filter(([word]) => !(word in this.sayCustom)).sort((a, b) => a[0].localeCompare(b[0]));
+  }
+
+  async loadPronunciations(): Promise<void> {
+    try {
+      const data = await firstValueFrom(this.http.get<{ custom: Record<string, string>; defaults: Record<string, string> }>(`${this.bridge}/tts/pronunciations`));
+      this.sayCustom = data.custom ?? {};
+      this.sayDefaults = data.defaults ?? {};
+    } catch { /* sem ponte */ }
+    this.changeDetector.detectChanges();
+  }
+
+  /** Toca uma frase com a voz do LUCKY (para conferir a pronúncia). */
+  listen(text: string): void {
+    if (!text.trim()) return;
+    this.audio?.pause();
+    this.audio = new Audio(`${this.bridge}/tts?${new URLSearchParams({ text })}`);
+    void this.audio.play().catch(() => this.say('Clique na página e tente de novo (o navegador bloqueou o som).'));
+  }
+
+  async savePronunciation(word = this.sayWord, say = this.saySpoken): Promise<void> {
+    if (word.trim().length < 2) { this.say('Escreva a palavra.'); return; }
+    try {
+      const data = await firstValueFrom(this.http.post<{ custom: Record<string, string> }>(`${this.bridge}/tts/pronunciations`, { word, say }));
+      this.sayCustom = data.custom ?? {};
+      this.say(say.trim() ? `Agora falo “${word.trim()}” como “${say.trim()}”.` : `“${word.trim()}” voltou ao normal.`);
+      if (say.trim()) { this.listen(word.trim()); this.sayWord = ''; this.saySpoken = ''; }
+    } catch (error) {
+      this.say((error as { error?: { error?: string } })?.error?.error || 'Não consegui salvar.');
+    }
+    this.changeDetector.detectChanges();
+  }
+
+  editPronunciation(word: string, say: string): void {
+    this.sayWord = word;
+    this.saySpoken = say;
   }
 
   setAutoSync(autoSync: boolean): void {

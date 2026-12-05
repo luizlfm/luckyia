@@ -232,7 +232,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   /** Ação aguardando "sim" (base: requires_confirmation). */
   private pending: { intent?: Intent; action?: () => Promise<Reply>; expires: number } | null = null;
   /** Pergunta aberta (resposta livre, não sim/não), ex.: "quais dispositivos deseja desligar?". */
-  private choice: { answer: (said: string) => Promise<Reply>; expires: number } | null = null;
+  private choice: { answer: (said: string) => Promise<Reply | null>; expires: number } | null = null;
 
   /**
    * Entende a intenção por trás da frase (não só palavras-chave):
@@ -240,7 +240,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
    * "você lembra do que falei?", "boa noite".
    */
   private async understandIntention(raw: string): Promise<Reply | null> {
-    const t = normalize(this.cleanPhrase(raw));
+    // Tira o nome no fim também ("boa noite Lu", "tudo bem Lucky").
+    const t = normalize(this.cleanPhrase(raw)).replace(/[,\s]+(lucky|luke|luk|luc|luck|lucki|luki|luky|lu|luqui|luque|look)$/, '').trim();
     if (!t) return null;
     const hour = new Date().getHours();
     const name = this.prefs.nickname ? `, ${this.prefs.nickname}` : '';
@@ -316,8 +317,36 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       return { text: `Lembro sim${name}. Isto foi o que você falou por último e o que guardei:`, card };
     }
 
+    // Pronúncia: "fale Tuya como Túia", "pronuncie Smart Life como Ismárti Láife".
+    const sayMatch = /^(?:fale|falar|fala|pronuncie|pronunciar|pronuncia|diga|dizer|o certo e falar|aprenda a falar) (.{2,40}?) (?:como|assim) (.{2,60})$/i.exec(this.cleanPhrase(raw));
+    if (sayMatch) {
+      const [, word, say] = sayMatch;
+      try {
+        await firstValueFrom(this.http.post(`${this.cameraUrl}/tts/pronunciations`, { word: word.trim(), say: say.trim() }));
+        return { text: `Certo! Agora falo ${word.trim()} assim.`, details: `“${word.trim()}” → “${say.trim()}”. Para mudar ou desfazer: Configurações › Pronúncia.`, ok: true };
+      } catch {
+        return { text: 'Não consegui guardar a pronúncia agora.', ok: false };
+      }
+    }
+
+    // Conversa do dia a dia: "tudo bem?", "como vai?", "estou bem"…
+    const friend = this.prefs.nickname ? `, ${this.prefs.nickname}` : '';
+    if (/^((oi|ola|e ai|eai|opa|bom dia|boa tarde|boa noite)[, ]+)?(tudo bem|tudo bom|tudo certo|tudo joia|tudo tranquilo|como vai|como voce esta|como vc esta|como esta voce|como voce ta|beleza|blz|suave|de boa)( com voce| contigo| ai)?$/.test(t)) {
+      const answers = [`Tudo ótimo por aqui${friend}! E com você?`, `Tudo certo${friend}, a casa está tranquila. E você, como está?`, `Estou bem, obrigado por perguntar! E você${friend}?`];
+      this.choice = {
+        expires: Date.now() + 45000,
+        answer: async (said) => {
+          if (/\b(mal|cansad|triste|doente|ruim|chatead|estressad|nao (estou|to|ta) bem)\b/.test(said)) return { text: `Poxa${friend}, sinto muito. Quer que eu deixe a casa mais tranquila ou coloque uma música?` };
+          if (/\b(bem|otimo|otima|tranquilo|tranquila|joia|beleza|tudo certo|de boa|bom|boa|feliz)\b/.test(said)) return { text: 'Que bom! Precisando de algo, é só falar.' };
+          return null; // não era resposta: vira pedido normal
+        },
+      };
+      return { text: answers[Math.floor(Math.random() * answers.length)] };
+    }
+    if (/^(estou|to|tô|ta|tá) (bem|otimo|otima|tranquilo|tranquila|joia|de boa)$/.test(t)) return { text: 'Que bom! Precisando de algo, é só falar.' };
+
     // "Boa noite" à noite → oferece o modo noturno.
-    if (/^(boa noite|boa noite lucky|ola boa noite|oi boa noite)$/.test(t) && (hour >= 18 || hour < 5)) {
+    if (/^((oi|ola)[, ]+)?boa noite$/.test(t) && (hour >= 18 || hour < 5)) {
       this.pending = { expires: Date.now() + 60000, action: () => this.runRoutine('good_night') };
       return { text: `Boa noite${name}! Quer que eu ative o modo noturno?`, details: `Modo noturno: ${this.routineSteps('good_night').map((s) => s.label).join(', ')}.`, options: ['Sim', 'Não'] };
     }
@@ -565,8 +594,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     if (this.choice && !isOnlyWakeWord(text)) {
       const choice = this.choice;
       this.choice = null;
-      this.reply(await choice.answer(normalize(this.cleanPhrase(text))));
-      return;
+      const answered = await choice.answer(normalize(this.cleanPhrase(text)));
+      // null = não era resposta à pergunta: segue como pedido normal.
+      if (answered) { this.reply(answered); return; }
     }
     // Intenção (o que você quis dizer), não só palavras: fome, calor, "apague tudo", "boa noite"…
     if (!this.ui.activeForm) {

@@ -126,6 +126,29 @@ export function createTts({ ffmpeg, dataDir }) {
   } catch { /* usa o padrão */ }
   mkdirSync(CACHE_DIR, { recursive: true });
 
+  // ---------- Dicionário de pronúncia: escreve X, fala Y ----------
+  // Palavras em inglês e siglas que a voz brasileira costuma falar errado.
+  const DEFAULT_SAY = {
+    'Smart Life': 'Ismárti Láife', 'Wi-Fi': 'uai fai', 'WiFi': 'uai fai', 'online': 'onláine', 'offline': 'ófi láine',
+    'DVR': 'dê vê érre', 'USB': 'u ésse bê', 'LED': 'léd', 'RFID': 'érre éfe i dê', 'ESP32': 'é ésse pê trinta e dois',
+    'ESP': 'é ésse pê', 'IA': 'i á', 'app': 'épi', 'ok': 'oquêi', 'hall': 'ról', 'spot': 'ispóti', 'Tuya': 'Túia',
+    'Google': 'Gúgou', 'YouTube': 'Iutúbi', 'email': 'imêiou', 'e-mail': 'imêiou', 'Chrome': 'Crôume',
+    'Smart': 'Ismárti', 'Switch': 'Suítch', 'timer': 'táimer', 'gourmet': 'gurmê', 'home': 'rôume', 'PC': 'pê cê',
+  };
+  const sayFile = path.join(dataDir, 'pronuncia.json');
+  let custom = {};
+  try { if (existsSync(sayFile)) custom = JSON.parse(readFileSync(sayFile, 'utf8')).words ?? {}; } catch { custom = {}; }
+  const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let sayRules = [];
+  function buildRules() {
+    const all = { ...DEFAULT_SAY, ...custom };
+    sayRules = Object.entries(all).filter(([word, say]) => word && say)
+      .sort((a, b) => b[0].length - a[0].length)
+      .map(([word, say]) => [new RegExp(`(^|[^\\p{L}\\d])${escapeRe(word)}(?=$|[^\\p{L}\\d])`, 'giu'), say]);
+  }
+  buildRules();
+  const pronounce = (text) => sayRules.reduce((out, [pattern, say]) => out.replace(pattern, (_, before) => `${before}${say}`), text);
+
   function piperFor(voice) {
     const current = processes.get(voice);
     if (current && current.child.exitCode === null) return current;
@@ -200,7 +223,7 @@ export function createTts({ ffmpeg, dataDir }) {
     /** Gera (ou reaproveita) o WAV. `override` = configuração de teste (prévia sem salvar). */
     speak(text, override) {
       const voiceSettings = override ? sanitizeVoice(override) : settings;
-      const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      const clean = pronounce(String(text)).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
         .replace(/\b(LUCKY|KYRO|AURON)\b/gi, voiceSettings.nameSay)
         // Palavra de chamada: escreve "Lucky", fala "Lúqui" (som de Luke).
         .replace(/\bLucky\b/gi, 'Lúqui')
@@ -221,6 +244,20 @@ export function createTts({ ffmpeg, dataDir }) {
       });
       chain = job.catch(() => undefined);
       return job;
+    },
+    /** Lista do dicionário (padrão + suas palavras). */
+    pronunciations() {
+      return { custom, defaults: DEFAULT_SAY };
+    },
+    /** Ensina como falar uma palavra; fala vazia = volta ao normal. */
+    setPronunciation(word, say) {
+      const key = String(word ?? '').trim().slice(0, 40);
+      if (key.length < 2) throw new Error('Palavra muito curta');
+      const value = String(say ?? '').trim().slice(0, 60);
+      if (value) custom[key] = value; else delete custom[key];
+      writeFileSync(sayFile, JSON.stringify({ words: custom }, null, 2));
+      buildRules();
+      return { custom, defaults: DEFAULT_SAY };
     },
     stop() {
       for (const state of processes.values()) state.child.kill();

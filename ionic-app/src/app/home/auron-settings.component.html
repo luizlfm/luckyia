@@ -86,6 +86,38 @@
       </div>
     </section>
 
+    <!-- Pronúncia -->
+    <section class="card wide">
+      <h2><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon>Pronúncia das palavras</h2>
+      <p class="hint"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>Se o LUCKY falar algum nome errado, escreva como deve soar (do jeito que se fala). Também dá para dizer: <b>“Lucky, fale Tuya como Túia”</b>.</p>
+      <div class="say-form">
+        <label>Palavra escrita<input type="text" maxlength="40" [(ngModel)]="sayWord" placeholder="Ex.: Smart Life" /></label>
+        <label>Como falar<input type="text" maxlength="60" [(ngModel)]="saySpoken" placeholder="Ex.: Ismárti Láife" (keydown.enter)="savePronunciation()" /></label>
+        <button type="button" class="ghost" (click)="listen(saySpoken || sayWord)" [disabled]="!(saySpoken || sayWord)"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon>Ouvir</button>
+        <button type="button" class="primary" (click)="savePronunciation()" [disabled]="!sayWord.trim() || !saySpoken.trim()"><ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>Salvar</button>
+      </div>
+      <div class="say-list">
+        @for (item of sayList; track item[0]) {
+          <span class="say-chip mine"><b>{{ item[0] }}</b>→ {{ item[1] }}
+            <button type="button" title="Ouvir" aria-label="Ouvir" (click)="listen(item[0])"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon></button>
+            <button type="button" title="Editar" aria-label="Editar" (click)="editPronunciation(item[0], item[1])"><ion-icon name="create-outline" aria-hidden="true"></ion-icon></button>
+            <button type="button" title="Remover" aria-label="Remover" (click)="savePronunciation(item[0], '')"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+          </span>
+        } @empty { <small class="muted">Nenhuma palavra sua ainda.</small> }
+        <button type="button" class="link" (click)="showDefaults = !showDefaults">{{ showDefaults ? 'Esconder' : 'Ver' }} as {{ defaultList.length }} que já vêm prontas</button>
+      </div>
+      @if (showDefaults) {
+        <div class="say-list">
+          @for (item of defaultList; track item[0]) {
+            <span class="say-chip"><b>{{ item[0] }}</b>→ {{ item[1] }}
+              <button type="button" title="Ouvir" aria-label="Ouvir" (click)="listen(item[0])"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon></button>
+              <button type="button" title="Mudar" aria-label="Mudar" (click)="editPronunciation(item[0], item[1])"><ion-icon name="create-outline" aria-hidden="true"></ion-icon></button>
+            </span>
+          }
+        </div>
+      }
+    </section>
+
     <!-- Aparelhos conectados -->
     <section class="card">
       <h2><ion-icon name="phone-portrait-outline" aria-hidden="true"></ion-icon>Aparelhos usando o LUCKY</h2>

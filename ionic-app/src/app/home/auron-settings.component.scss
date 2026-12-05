@@ -73,3 +73,19 @@
 @media (max-width: 1300px) { .toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .grid, .toggles { grid-template-columns: 1fr; } .card.wide { grid-column: auto; } }
+
+/* Pronúncia */
+.say-form { display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: end; gap: 8px; }
+.say-form label { display: grid; gap: 4px; color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.say-form input { height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; outline: 0; background: #061019; color: #fff; font: 0.86rem 'DM Sans', sans-serif; text-transform: none; letter-spacing: 0; }
+.say-form input:focus { border-color: var(--cyan); }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: linear-gradient(135deg, #22d3ee, #3b82f6); color: #021018; font: 700 0.82rem 'DM Sans', sans-serif; cursor: pointer; }
+.primary:disabled, .ghost:disabled { cursor: not-allowed; opacity: 0.45; }
+.say-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.say-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 4px 3px 10px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8, 20, 34, 0.6); color: var(--muted); font-size: 0.76rem; }
+.say-chip.mine { border-color: rgba(167, 139, 250, 0.5); color: #ddd6fe; }
+.say-chip b { color: #e6f1fb; }
+.say-chip button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.say-chip button:hover { background: rgba(34, 211, 238, 0.12); color: var(--cyan); }
+.link { padding: 0; border: 0; background: none; color: var(--cyan); font: 600 0.76rem 'DM Sans', sans-serif; cursor: pointer; }
+@media (max-width: 900px) { .say-form { grid-template-columns: 1fr 1fr; } }
