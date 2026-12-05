@@ -1,0 +1,8 @@
+﻿# Site do LUCKY (só arquivos estáticos do app, sem código de servidor).
+# Publicar: npm run deploy:site (na pasta ionic-app) — copia o build sem as vozes e envia.
+name = "lucky"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

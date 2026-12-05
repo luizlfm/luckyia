@@ -54,7 +54,8 @@ async function cachedFetch(url: string, onProgress?: VoiceProgress): Promise<Res
   const cache = 'caches' in window ? await caches.open(CACHE).catch(() => null) : null;
   const hit = await cache?.match(url);
   if (hit) return hit;
-  const response = await fetch(url);
+  // sem "referer": o Hugging Face recusa (404) pedidos vindos de endereços *.workers.dev
+  const response = await fetch(url, { referrerPolicy: 'no-referrer' });
   if (!response.ok) throw new Error(`Falha ao baixar a voz (${response.status})`);
   const total = Number(response.headers.get('content-length') || 0);
   const reader = response.body?.getReader();

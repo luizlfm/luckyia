@@ -2536,8 +2536,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
    * O microfone ouviu a própria voz do LUCKY? Compara com o que ele está falando:
    * se quase todas as palavras ouvidas estão na fala dele, é eco e não resposta.
    */
-  private isOwnEcho(heard: string): boolean {
-    const spoken = new Set(normalize(this.speakingText).split(' '));
+  private isOwnEcho(heard: string, speech = this.speakingText): boolean {
+    const spoken = new Set(normalize(speech).split(' '));
     const words = normalize(heard).split(' ').filter((word) => word.length >= 2);
     if (!words.length) return true;
     const inSpeech = words.filter((word) => spoken.has(word)).length;
@@ -3030,7 +3030,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         // ruído de fundo (ventilador, TV): acompanha o nível mais baixo para não confundir com fala
         // sobe devagar (a própria fala não vira "ruído") e tem teto, para nunca ignorar a voz
         floor = Math.min(0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * 0.002);
-        const voiceLevel = Math.max(0.08, floor * 1.6 + 0.03);
+        // falando: precisa de voz mais forte (evita pegar a própria fala do LUCKY)
+      const voiceLevel = this.mood === 'speaking' ? Math.max(0.2, floor * 2.6 + 0.08) : Math.max(0.08, floor * 1.6 + 0.03);
         if (level > voiceLevel) { lastLoud = now; heardAt ||= now; this.recordVoiceMs += now - lastTick; }
         lastTick = now;
         this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
@@ -3145,17 +3146,18 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const now = performance.now();
       if (this.bubble.startsWith('Toque em qualquer lugar da tela')) { this.bubble = 'Estou ouvindo. É só dizer “Lucky” e o seu pedido.'; lastPaint = 0; }
       floor = Math.min(0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * 0.002);
-      const voiceLevel = Math.max(0.08, floor * 1.6 + 0.03);
+      // falando: precisa de voz mais forte (evita pegar a própria fala do LUCKY)
+      const voiceLevel = this.mood === 'speaking' ? Math.max(0.2, floor * 2.6 + 0.08) : Math.max(0.08, floor * 1.6 + 0.03);
       this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
       // Enquanto o LUCKY fala/pensa ou manda um trecho: não grava (senão ouve a própria voz).
-      const busy = this.mood === 'speaking' || this.mood === 'thinking' || this.wakeSending || !!this.recorder;
+      const busy = this.mood === 'thinking' || this.wakeSending || !!this.recorder;
       if (busy) {
         if (recorder) stopRec(false, 0);
         heardAt = 0; voiceMs = 0;
       } else {
         if (!recorder) startRec();
         if (level > voiceLevel) { lastLoud = now; heardAt ||= now; voiceMs += now - lastTick; }
-        const tail = now - heardAt > 2500 ? 900 : 750;
+        const tail = now - heardAt > 2500 ? 900 : now - heardAt < 1100 ? 500 : 750;
         if (heardAt && (now - lastLoud > tail || now - heardAt > 10000)) {
           // fim da fala: manda o trecho
           stopRec(true, voiceMs);
@@ -3177,16 +3179,28 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     if (this.audioContext?.state === 'suspended') void this.audioContext.resume().catch(() => undefined);
   };
 
+  /** Ouviu só "Lucky": bip (já tocado) e escuta a próxima frase sem precisar repetir o nome. */
+  private heardName(): void {
+    this.nameHeardUntil = Date.now() + 15000;
+    this.activeSeq = this.requestSeq;
+    this.listenForAnswer();
+  }
+
   private async sendWakeSegment(audio: Blob, voiceMs: number, loop: number): Promise<void> {
     if (loop !== this.wakeLoop) return;
     // Só age com "Lucky". Exceção: você disse só "Lucky" há pouco → a próxima frase é o pedido.
     const answering = Date.now() < this.nameHeardUntil;
-    if (audio.size < 2000 || voiceMs < (answering ? 120 : 300)) return;
+    // LUCKY estava falando quando você falou: pode ser para interromper
+    const talkingOver = this.mood === 'speaking';
+    const speechAtStart = this.speakingText;
+    if (audio.size < 2000 || voiceMs < (answering || talkingOver ? 120 : 300)) return;
     this.wakeSending = true;
     const prevMood = this.mood;
     const prevBubble = this.bubble;
-    this.mood = 'thinking';
-    this.bubble = 'Pensando…';
+    if (!talkingOver) {
+      this.mood = 'thinking';
+      this.bubble = 'Pensando…';
+    }
     this.changeDetector.detectChanges();
     // não era com "Lucky": volta como estava
     const restore = () => { if (this.mood === 'thinking') { this.mood = prevMood === 'thinking' ? 'idle' : prevMood; this.bubble = prevBubble; } };
@@ -3199,17 +3213,33 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       });
       const heard = String(((await response.json().catch(() => ({}))) as { text?: string }).text || '').trim();
       if (loop !== this.wakeLoop || !heard) { restore(); return; }
+      if (talkingOver) {
+        // a própria voz do LUCKY voltando pelo microfone: ignora
+        if (this.isOwnEcho(heard, speechAtStart)) return;
+        // é você: para de falar na hora e atende o que você disse
+        this.stopSpeaking();
+        void this.chime();
+        const leadWord = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)[\s,.!?]*/i.exec(heard);
+        const request = leadWord && (WAKE_WORD.test(leadWord[1]) || isWakeWord(leadWord[1])) ? heard.slice(leadWord[0].length).trim() : heard;
+        if (request.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {
+          this.heardName();
+          return;
+        }
+        this.nameHeardUntil = 0;
+        this.send(request);
+        return;
+      }
       // "Lucky" tem que ser a primeira palavra (ou depois de "ei/oi"): nada de adivinhar
       const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
       const match = lead && (WAKE_WORD.test(lead[1]) || isWakeWord(lead[1])) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
       if (match) {
         const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
+        // som de "estou ouvindo" assim que reconhece o nome
+        void this.chime();
         if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {
           // Só "Lucky": responde e a próxima frase (sem o nome) já vale como pedido.
           restore();
-          this.nameHeardUntil = Date.now() + 15000;
-          this.activeSeq = this.requestSeq;
-          this.reply({ text: 'Estou ouvindo.' });
+          this.heardName();
           return;
         }
         this.nameHeardUntil = 0;

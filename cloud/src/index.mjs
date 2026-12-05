@@ -10,7 +10,7 @@ import { createArduino } from './arduino.mjs';
 import { createSpotify } from './spotify.mjs';
 import { createYoutube } from './youtube.mjs';
 
-const APP_URL = 'https://luckyia-8898f.web.app/';
+const APP_URL = 'https://lucky.placarproapp.workers.dev/';
 const page = (title, text, ok) => new Response(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>${ok ? `<meta http-equiv="refresh" content="2;url=${APP_URL}">` : ''}<style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#07111d;color:#e6f1fb;font:16px system-ui,sans-serif;text-align:center}main{padding:28px;max-width:420px}h1{color:${ok ? '#34d399' : '#f87171'};font-size:1.4rem}a{color:#22d3ee}</style></head><body><main><h1>${title}</h1><p>${text}</p><p><a href="${APP_URL}">Voltar ao LUCKY</a></p></main><script>try{window.opener&&window.opener.postMessage({type:'lucky-spotify',ok:${ok ? 'true' : 'false'}},'*')}catch(e){}${ok ? 'setTimeout(function(){window.close()},900)' : ''}</script></body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -21,8 +21,8 @@ function allowedOrigin(origin) {
   try {
     const { hostname, protocol } = new URL(origin);
     if (protocol === 'https:' && /^luckyia-8898f\.(web\.app|firebaseapp\.com)$/.test(hostname)) return origin;
-    // site no Cloudflare Pages (produção e prévias)
-    if (protocol === 'https:' && /^([a-z0-9-]+\.)?luckyia\.pages\.dev$/.test(hostname)) return origin;
+    // site do LUCKY na Cloudflare (Worker só de arquivos)
+    if (protocol === 'https:' && hostname === 'lucky.placarproapp.workers.dev') return origin;
     if (protocol === 'capacitor:' || hostname === 'localhost' || hostname === '127.0.0.1') return origin;
     if (/^192\.168\.\d+\.\d+$/.test(hostname)) return origin;
   } catch { /* */ }

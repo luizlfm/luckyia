@@ -1,0 +1,6 @@
+﻿{
+  "hosting": {
+    "public": "public",
+    "redirects": [{ "source": "/**", "destination": "https://lucky.placarproapp.workers.dev/", "type": 302 }]
+  }
+}
