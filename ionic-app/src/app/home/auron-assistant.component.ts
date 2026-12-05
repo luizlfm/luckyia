@@ -3171,7 +3171,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
           restore();
           this.nameHeardUntil = Date.now() + 15000;
           this.activeSeq = this.requestSeq;
-          this.reply({ text: 'Em que posso ajudar?' });
+          this.reply({ text: 'Estou ouvindo.' });
           return;
         }
         this.nameHeardUntil = 0;
