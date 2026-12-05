@@ -1,0 +1,50 @@
+<div class="about">
+  <section class="hero">
+    <img src="assets/logo1.png" alt="LUCKY · Inteligência sem limites" />
+    <div class="hero-text">
+      <p class="eyebrow">AUTOMAÇÃO INTELIGENTE</p>
+      <h1>LUCKY</h1>
+      <p>Assistente de casa inteligente com voz, câmeras, automações e inteligência artificial que roda no seu próprio computador.</p>
+      <div class="badges">
+        <span><ion-icon name="pricetag-outline" aria-hidden="true"></ion-icon>Versão {{ version }}</span>
+        <span><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Dados no seu PC</span>
+        <span><ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>Funciona sem internet</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="card features">
+      <h2><ion-icon name="apps-outline" aria-hidden="true"></ion-icon>O que o LUCKY faz</h2>
+      <div class="feature-grid">
+        @for (feature of features; track feature.title) {
+          <button type="button" class="feature" (click)="navigate.emit(feature.tab)">
+            <span class="f-icon"><ion-icon [name]="feature.icon" aria-hidden="true"></ion-icon></span>
+            <span class="f-text"><strong>{{ feature.title }}</strong><small>{{ feature.text }}</small></span>
+            <ion-icon name="chevron-forward" class="go" aria-hidden="true"></ion-icon>
+          </button>
+        }
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="card">
+        <h2><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>Experimente dizer</h2>
+        <div class="examples">
+          @for (example of examples; track example) { <span>“{{ example }}”</span> }
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Privacidade</h2>
+        <ul class="privacy">
+          <li><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>Senhas do DVR e chaves do Smart Life ficam guardadas e protegidas no PC.</li>
+          <li><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>A IA e a voz rodam no computador: suas conversas não vão para a internet.</li>
+          <li><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>Você pode ver, editar e apagar tudo o que ele aprendeu em LUCKY IA › Fatos.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot">© {{ year }} LUCKY · Inteligência sem limites</footer>
+</div>

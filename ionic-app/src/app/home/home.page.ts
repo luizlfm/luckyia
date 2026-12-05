@@ -11,7 +11,7 @@ interface SensorReading {
   status?: string;
 }
 
-type HomeTab = 'inicio' | 'cameras' | 'automacao' | 'lcd' | 'rfid' | 'esp' | 'sensor' | 'servo' | 'temperatura' | 'sompc' | 'chuva' | 'system' | 'painel' | 'aprendizado';
+type HomeTab = 'inicio' | 'cameras' | 'automacao' | 'lcd' | 'rfid' | 'esp' | 'sensor' | 'servo' | 'temperatura' | 'sompc' | 'chuva' | 'system' | 'painel' | 'aprendizado' | 'sobre';
 
 @Component({
   selector: 'app-home',
@@ -34,7 +34,7 @@ export class HomePage implements OnInit, OnDestroy {
   private uiSubscription?: Subscription;
   /** Telas visitadas, para o "voltar" do controle remoto. */
   private history: HomeTab[] = [];
-  private static readonly TABS: HomeTab[] = ['inicio', 'cameras', 'automacao', 'lcd', 'rfid', 'esp', 'sensor', 'servo', 'temperatura', 'sompc', 'chuva', 'system', 'painel', 'aprendizado'];
+  private static readonly TABS: HomeTab[] = ['inicio', 'cameras', 'automacao', 'lcd', 'rfid', 'esp', 'sensor', 'servo', 'temperatura', 'sompc', 'chuva', 'system', 'painel', 'aprendizado', 'sobre'];
 
   ngOnInit(): void {
     this.computerAddress = savedAddress();

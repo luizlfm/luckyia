@@ -18,6 +18,7 @@ interface SystemInfo {
     ffmpeg: boolean;
   };
   clients: Client[];
+  at: number;
 }
 
 /** Mesma leitura do "user agent" da ponte: computador, celular ou tablet. */
@@ -44,6 +45,10 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
   @Input() arduinoConnected = false;
   @Input() arduinoStatus = '';
   @Output() readonly toggleArduino = new EventEmitter<void>();
+
+  /** Aba aberta. */
+  tab: 'geral' | 'rede' | 'voz' | 'servicos' = 'geral';
+  testPhrase = 'Olá! Eu sou o LUCKY. A luz da sala está ligada e o Smart Life está online.';
 
   info: SystemInfo | null = null;
   loading = true;
@@ -93,6 +98,34 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
       this.loading = false;
       this.changeDetector.detectChanges();
     }
+  }
+
+  /** Aparelhos sem repetição (mesmo IP + tipo + navegador = um só). */
+  get clients(): Client[] {
+    const seen = new Map<string, Client>();
+    for (const client of this.info?.clients ?? []) {
+      const key = [client.ip, client.kind, client.system, client.browser].join('|');
+      const previous = seen.get(key);
+      if (!previous || client.lastAt > previous.lastAt) seen.set(key, client);
+    }
+    return [...seen.values()];
+  }
+
+  /** Resumo do topo: o que está funcionando. */
+  get summary(): Array<{ icon: string; label: string; state: 'ok' | 'warn' | 'bad' }> {
+    const s = this.info?.services;
+    if (!s) return [];
+    return [
+      { icon: 'globe-outline', label: this.info!.internet.online ? 'Internet' : 'Sem internet', state: this.info!.internet.online ? 'ok' : 'bad' },
+      { icon: 'hardware-chip-outline', label: 'Arduino', state: s.arduinoBoard ? 'ok' : s.arduinoBridge ? 'warn' : 'bad' },
+      { icon: 'videocam-outline', label: 'Câmeras', state: !s.dvr ? 'warn' : s.dvr.online ? 'ok' : 'bad' },
+      { icon: 'home-outline', label: 'Smart Life', state: s.smartLife.configured ? 'ok' : 'warn' },
+      { icon: 'sparkles-outline', label: 'IA local', state: s.ai.ready && s.ai.enabled ? 'ok' : s.ai.ready ? 'warn' : 'bad' },
+    ];
+  }
+
+  get okCount(): number {
+    return this.summary.filter((item) => item.state === 'ok').length;
   }
 
   // ---------- Este aparelho / aparelhos conectados ----------

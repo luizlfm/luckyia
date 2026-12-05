@@ -26,9 +26,8 @@
         <button type="button" [class.active]="tab === 'system' || tab === 'painel'" (click)="setTab('system')"><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon><span>Dispositivos</span></button>
         <button type="button" [class.active]="tab === 'automacao' || tab === 'servo'" (click)="setTab('automacao')"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon><span>Automação</span></button>
         <button type="button" [class.active]="tab === 'aprendizado'" (click)="setTab('aprendizado')"><ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon><span>LUCKY IA</span></button>
-        <button type="button" disabled><ion-icon name="bar-chart-outline" aria-hidden="true"></ion-icon><span>Relatórios</span></button>
         <button type="button" [class.active]="tab === 'sensor'" (click)="setTab('sensor')"><ion-icon name="options-outline" aria-hidden="true"></ion-icon><span>Configurações</span></button>
-        <button type="button" disabled><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>Sobre</span></button>
+        <button type="button" [class.active]="tab === 'sobre'" (click)="setTab('sobre')"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>Sobre</span></button>
       </nav>
 
       <div class="sidebar-promo"><img src="assets/logo1.png" alt="LUCKY · Automação Inteligente" /></div>
@@ -68,6 +67,8 @@
         <div class="column wide"><app-pc-audio></app-pc-audio></div>
         } @else if (tab === 'chuva') {
         <div class="column wide"><app-rain></app-rain></div>
+        } @else if (tab === 'sobre') {
+        <div class="column wide"><app-auron-about (navigate)="setTab($any($event))"></app-auron-about></div>
         } @else if (tab === 'sensor') {
         <div class="column wide"><app-auron-settings [arduinoConnected]="connected" [arduinoStatus]="statusMessage" (toggleArduino)="toggleConnection()"></app-auron-settings></div>
         } @else {

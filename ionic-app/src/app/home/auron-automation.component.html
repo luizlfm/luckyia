@@ -31,6 +31,12 @@
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" [class.selected]="view === 'scenes'" [attr.aria-selected]="view === 'scenes'" (click)="view = 'scenes'"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>Cenas <span>{{ file.scenes.length }}</span></button>
     <button type="button" role="tab" [class.selected]="view === 'commands'" [attr.aria-selected]="view === 'commands'" (click)="view = 'commands'"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>Comandos de voz <span>{{ file.commands.length }}</span></button>
+    <!-- Atalho para criar sem rolar até o fim da lista -->
+    @if (view === 'scenes') {
+      <button type="button" class="add-top" (click)="newScene()"><ion-icon name="add" aria-hidden="true"></ion-icon>Nova cena</button>
+    } @else {
+      <button type="button" class="add-top" (click)="newCommand()"><ion-icon name="add" aria-hidden="true"></ion-icon>Novo comando</button>
+    }
   </nav>
 
   <!-- ===================== CENAS (cards de tamanho padrão) ===================== -->

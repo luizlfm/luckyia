@@ -197,3 +197,15 @@ h1 { margin: 0; font: 600 1.6rem 'Space Grotesk', sans-serif; }
 .group-tag { color: #a5b4fc; font-weight: 700; }
 .group-field { display: grid; gap: 6px; color: var(--muted); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .group-field input { height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: #061019; color: #fff; font: 0.88rem 'DM Sans', sans-serif; text-transform: none; letter-spacing: 0; }
+/* Botão "Nova cena / Novo comando" na linha das abas (à direita) */
+.tabs { align-items: center; }
+.tabs button.add-top { margin-left: auto; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: linear-gradient(135deg, #22d3ee, #3b82f6); color: #021018; font-weight: 700; box-shadow: 0 0 14px rgba(34, 211, 238, 0.3); }
+.tabs button.add-top ion-icon { font-size: 18px; }
+.tabs button.add-top:hover { filter: brightness(1.08); }
+/* Cards de cena sem vazio no meio: altura pelo conteúdo (a linha do grid iguala os vizinhos) */
+.scene-card { height: auto; min-height: 0; gap: 8px; }
+.scene-card .action-preview { flex: none; max-height: 132px; }
+.scene-card .say-chips { margin-top: auto; }
+.scene-card .card-actions { margin-top: 0; }
+.scene-grid { grid-auto-rows: auto; }
+.new-card { min-height: 160px; }

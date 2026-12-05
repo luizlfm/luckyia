@@ -133,6 +133,7 @@ export const SCREENS: Array<{ id: string; label: string }> = [
   { id: 'automacao', label: 'Automação' },
   { id: 'aprendizado', label: 'LUCKY IA' },
   { id: 'sensor', label: 'Configurações' },
+  { id: 'sobre', label: 'Sobre' },
   { id: 'rfid', label: 'Teste do leitor RFID (cartão)' },
   { id: 'servo', label: 'Teste da trava (servo)' },
   { id: 'lcd', label: 'Teste do LCD' },
@@ -244,6 +245,7 @@ export function joinField(screen: string, label: string, value: string): string 
 /** Palavras que identificam cada tela quando a pessoa fala ("a do cartão", "leitor", "trava"). */
 export const SCREEN_WORDS: Record<string, string[]> = {
   inicio: ['inicio', 'tela inicial', 'conversa', 'chat'],
+  sobre: ['sobre', 'sobre o lucky', 'informacoes', 'versao'],
   aprendizado: ['lucky ia', 'ia', 'inteligencia artificial', 'aprendizado', 'fatos', 'sugestoes'],
   cameras: ['camera', 'cameras', 'mosaico', 'dvr'],
   system: ['dispositivos', 'dispositivo', 'aparelhos'],
