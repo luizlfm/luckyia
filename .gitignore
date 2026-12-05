@@ -38,3 +38,6 @@ camera-connection*.json
 Thumbs.db
 *.log
 .idea/
+
+# chave da placa Arduino
+arduino/**/lucky_secrets.h

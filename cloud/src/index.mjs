@@ -6,6 +6,7 @@ import { createKnowledge, createLlm } from './brain.mjs';
 import { createCameras } from './cameras.mjs';
 import { getJson, putJson } from './store.mjs';
 import { catalog, sanitizeVoice, DEFAULT_SAY } from './voice.mjs';
+import { createArduino } from './arduino.mjs';
 
 const ADMIN_ONLY = ['/configure', '/disconnect', '/tuya/config', '/tuya/disconnect', '/tuya/forget', '/tuya/restore', '/tuya/settings', '/llm/settings', '/tts/settings', '/tts/pronunciations', '/vision', '/vision/reset', '/layout'];
 
@@ -53,6 +54,9 @@ async function route(request, env, ctx) {
   const auth = createAuth(env);
 
   if (method === 'GET' && path === '/health') return json(200, { service: 'lucky-cloud', ok: true });
+
+  // Placa Arduino (Ethernet Shield): autentica pela chave própria, sem login.
+  if (method === 'POST' && path === '/device/arduino') return createArduino(env).devicePoll(request, url);
 
   // ---------- Contas ----------
   if (path.startsWith('/auth/')) {
@@ -104,7 +108,25 @@ async function route(request, env, ctx) {
 
   try {
     // Arduino: só existe com a ponte do PC.
-    if (path === '/arduino' || path.startsWith('/arduino/')) return json(503, { error: 'O Arduino só funciona com a ponte do PC de casa.' });
+    if (path === '/arduino' || path.startsWith('/arduino/')) {
+      const arduino = createArduino(env);
+      const sub = path.slice('/arduino'.length) || '/';
+      if (sub === '/command') {
+        const result = await arduino.command(String(url.searchParams.get('name') || ''), url.searchParams.get('level'));
+        return json(result.status, result.body);
+      }
+      if (sub === '/reconnect') return json(200, { status: 'reconnecting' });
+      const view = await arduino.view();
+      if (!view) return json(503, { error: 'O Arduino está desligado ou sem internet.' });
+      if (sub === '/state') return json(200, view);
+      if (sub === '/health') return json(200, { status: 'ok', seen: view.seen });
+      if (sub === '/reading') return json(200, view.reading);
+      if (sub === '/events') {
+        const after = Number(url.searchParams.get('after') || 0);
+        return json(200, { last: view.last, events: view.events.filter((item) => item.seq > after) });
+      }
+      return json(404, { error: 'Use /reading, /health, /events ou /command' });
+    }
 
     if (method === 'GET' && path === '/system/info') {
       return json(200, { cloud: true, host: 'Cloudflare', platform: 'nuvem', uptime: 0, clients: [] });

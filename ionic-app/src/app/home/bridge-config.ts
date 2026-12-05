@@ -57,15 +57,15 @@ export function luckyBase(): string {
   return savedServer() || `http://${savedAddress()}:8766`;
 }
 
-/** Ponte do Arduino (só existe com o PC; na nuvem não há Arduino). */
+/** Ponte do Arduino: no PC é a ponte USB; na nuvem é o servidor do LUCKY (placa com Ethernet Shield). */
 export function arduinoBase(address = savedAddress()): string {
   if (CLOUD) return `${CLOUD_API}/arduino`;
   const server = savedServer();
   return server ? `${server}/arduino` : `http://${address}:${BRIDGE_PORT}`;
 }
 
-/** Arduino disponível? (Na nuvem não: as consultas a cada segundo ficam desligadas.) */
-export const ARDUINO_ENABLED = !CLOUD;
+/** Arduino disponível? Na nuvem ele fala pela placa de rede (Ethernet Shield); as consultas são agrupadas (arduino-cloud.interceptor). */
+export const ARDUINO_ENABLED = true;
 
 /** Só no modo PC aberto por https sem túnel salvo é que o endereço precisa ser digitado. */
 export function needsServer(): boolean {
