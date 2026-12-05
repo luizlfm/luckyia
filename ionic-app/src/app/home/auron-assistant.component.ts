@@ -611,6 +611,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.spotifyCheckTimer = setInterval(() => { if (!this.spotifyConnected && !document.hidden) checkSpotify(); }, 60000);
     }
     document.addEventListener('pointerdown', this.outsideListener, true);
+    document.addEventListener('pointerdown', this.unlockAudio, true);
+    document.addEventListener('keydown', this.unlockAudio, true);
     this.loadChat();
     this.loadPrefs();
     this.volumeLevel = Number(localStorage.getItem('auron.volume')) || 3;
@@ -660,6 +662,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.spotifyCheckTimer);
     document.removeEventListener('pointerdown', this.outsideListener, true);
+    document.removeEventListener('pointerdown', this.unlockAudio, true);
+    document.removeEventListener('keydown', this.unlockAudio, true);
     this.subscriptions.forEach((subscription) => subscription.unsubscribe());
     this.stopListening();
     this.stopSpeaking();
@@ -3043,11 +3047,25 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((kind) => MediaRecorder.isTypeSupported?.(kind)) || '';
     const context = new AudioContext();
     this.audioContext = context;
-    if (context.state === 'suspended') void context.resume().catch(() => undefined);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    context.createMediaStreamSource(stream).connect(analyser);
-    const data = new Uint8Array(analyser.fftSize);
+    if (context.state === 'suspended') {
+      void context.resume().catch(() => undefined);
+      // Recarregou a página: o navegador só libera o áudio depois de um toque na tela.
+      setTimeout(() => {
+        if (loop === this.wakeLoop && context.state === 'suspended') {
+          this.bubble = 'Toque em qualquer lugar da tela uma vez para eu começar a ouvir o “Lucky”.';
+          this.changeDetector.detectChanges();
+        }
+      }, 800);
+    }
+    // O nível do microfone é lido no próprio processamento de áudio (continua funcionando com a
+    // aba em segundo plano ou outra janela na frente — requestAnimationFrame parava nesses casos).
+    const source = context.createMediaStreamSource(stream);
+    const processor = context.createScriptProcessor(2048, 1, 1);
+    const mute = context.createGain();
+    mute.gain.value = 0;
+    source.connect(processor);
+    processor.connect(mute);
+    mute.connect(context.destination);
 
     // O gravador fica sempre rodando (assim o começo do "Lucky" não se perde) e é renovado no silêncio.
     let recorder: MediaRecorder | null = null;
@@ -3075,13 +3093,19 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     let lastLoud = 0;
     let voiceMs = 0;
     let lastTick = performance.now();
-    const tick = () => {
-      if (loop !== this.wakeLoop || this.audioStream !== stream) { stopRec(false, 0); return; }
-      analyser.getByteTimeDomainData(data);
+    let lastPaint = 0;
+    const tick = (samples: Float32Array) => {
+      if (loop !== this.wakeLoop || this.audioStream !== stream) {
+        stopRec(false, 0);
+        processor.onaudioprocess = null;
+        try { source.disconnect(); processor.disconnect(); } catch { /* já desligado */ }
+        return;
+      }
       let peak = 0;
-      for (const value of data) peak = Math.max(peak, Math.abs(value - 128));
-      const level = peak / 128;
+      for (let i = 0; i < samples.length; i++) { const v = Math.abs(samples[i]); if (v > peak) peak = v; }
+      const level = Math.min(1, peak);
       const now = performance.now();
+      if (this.bubble.startsWith('Toque em qualquer lugar da tela')) { this.bubble = 'Estou ouvindo. É só dizer “Lucky” e o seu pedido.'; lastPaint = 0; }
       floor = Math.min(0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * 0.002);
       const voiceLevel = Math.max(0.08, floor * 1.6 + 0.03);
       this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
@@ -3104,11 +3128,16 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         }
       }
       lastTick = now;
-      this.meterFrame = requestAnimationFrame(tick);
-      if (Math.round(now / 100) % 2 === 0) this.changeDetector.detectChanges();
+      if (!document.hidden && now - lastPaint > 150) { lastPaint = now; this.changeDetector.detectChanges(); }
     };
-    this.meterFrame = requestAnimationFrame(tick);
+    // fora da zona do Angular: roda ~20x por segundo e redesenha só quando precisa
+    this.zone.runOutsideAngular(() => { processor.onaudioprocess = (event) => tick(event.inputBuffer.getChannelData(0)); });
   }
+
+  /** Primeiro toque/tecla na página: libera o áudio do "sempre ouvindo" (regra do navegador). */
+  private readonly unlockAudio = () => {
+    if (this.audioContext?.state === 'suspended') void this.audioContext.resume().catch(() => undefined);
+  };
 
   private async sendWakeSegment(audio: Blob, voiceMs: number, loop: number): Promise<void> {
     if (loop !== this.wakeLoop) return;
