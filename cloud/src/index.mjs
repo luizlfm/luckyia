@@ -246,7 +246,16 @@ async function route(request, env, ctx) {
       if (audio.length > 4_000_000) return json(413, { ok: false, error: 'Fala longa demais.' });
       let bin = '';
       for (let i = 0; i < audio.length; i += 0x8000) bin += String.fromCharCode(...audio.subarray(i, i + 0x8000));
-      const result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(bin), language: 'pt', task: 'transcribe' });
+      // vocabulário da casa: ajuda o Whisper a acertar nomes de aparelhos e cenas
+      const names = new Set();
+      for (const d of (await getJson(env, 'devices', {})).devices ?? []) if (d?.name) names.add(String(d.name));
+      for (const s of (await getJson(env, 'scenes', {})).scenes ?? []) if (s?.name) names.add(String(s.name));
+      const vocab = [...names].slice(0, 40).join(', ');
+      const prompt = `LUCKY, assistente da casa. Pedidos como: acende a luz da sala, desliga a TV, abre a porta, tranca a porta, mostra as câmeras, que horas são, vai chover amanhã.${vocab ? ` Aparelhos e cenas: ${vocab}.` : ''}`.slice(0, 700);
+      const input = { audio: btoa(bin), language: 'pt', task: 'transcribe', vad_filter: true, initial_prompt: prompt };
+      let result;
+      try { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', input); }
+      catch { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: input.audio, language: 'pt', task: 'transcribe' }); }
       let text = String(result?.text || '').trim();
       // o Whisper "inventa" estas frases quando só há silêncio
       if (/amara\.org|legendas? (pela|por)|obrigad[oa] por assistir|inscreva-se|se inscreva|deixe seu like|ative o sininho/i.test(text) || !/[a-zà-ú0-9]/i.test(text)) text = '';

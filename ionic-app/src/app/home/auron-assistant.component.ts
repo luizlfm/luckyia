@@ -2855,7 +2855,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.stopSpeaking();
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
     } catch {
       this.push('auron', 'Não consegui abrir o microfone. Libere o microfone para este site e tente de novo.', undefined, false);
       return;
@@ -2903,12 +2903,15 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         const level = peak / 128;
         const now = performance.now();
         // ruído de fundo (ventilador, TV): acompanha o nível mais baixo para não confundir com fala
-        floor = floor < 0 ? level : level < floor ? level : floor + (level - floor) * 0.01;
-        const voiceLevel = Math.max(0.09, floor * 1.8 + 0.04);
+        // sobe devagar (a própria fala não vira "ruído") e tem teto, para nunca ignorar a voz
+        floor = Math.min(0.12, floor < 0 ? Math.min(level, 0.05) : level < floor ? level : floor + (level - floor) * 0.002);
+        const voiceLevel = Math.max(0.08, floor * 1.6 + 0.03);
         if (level > voiceLevel) { lastLoud = now; heardAt ||= now; this.recordVoiceMs += now - lastTick; }
         lastTick = now;
         this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
-        if ((heardAt && now - lastLoud > 850) || (!heardAt && now - started > 6000) || now - started > 10000) {
+        // pausa curta no meio da frase não corta; frase comprida espera um pouco mais
+        const tail = now - heardAt > 2500 ? 1300 : 1100;
+        if ((heardAt && now - lastLoud > tail) || (!heardAt && now - started > 6000) || now - started > 12000) {
           this.finishRecording();
           return;
         }
