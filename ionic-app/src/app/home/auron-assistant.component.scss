@@ -343,3 +343,117 @@
 .wave { height: 48px; }
 @media (max-height: 900px) { .wave { height: 42px; } }
 @media (max-height: 760px) { .wave { height: 32px; } }
+
+/* ===== Celular (≤760px): LUCKY IA no topo, sensores depois ===== */
+@media (max-width: 760px) {
+  .stage { order: -1; }
+}
+
+/* ===== Celular deitado: robô e conversa lado a lado ocupando a tela; sensores abaixo ===== */
+@media (orientation: landscape) and (max-height: 520px) {
+  .stage { order: -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: calc(100dvh - 52px - 26px); min-height: 0; gap: 10px; }
+  .core { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .chat { min-height: 0; }
+  .senses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* barra do microfone compacta para caber na metade da tela */
+  .mic-dock { grid-template-columns: auto auto auto; justify-content: center; gap: 12px; margin: 8px 10px 10px; padding: 10px; }
+  .dock-side, .dock-side.right { justify-content: center; }
+  .dock-toggle span, .voice-select span, .voice-select .gear { display: none; }
+  .dock-toggle { padding: 10px; }
+  .voice-select { padding: 10px; }
+  .mic { width: 60px; height: 60px; font-size: 26px; }
+  .mic-ring { inset: -7px; } .mic-ring.r2 { inset: -14px; }
+  .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ===== Tablet (900–1100px): robô e conversa lado a lado; abaixo de 900 empilha com altura livre ===== */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .stage { grid-template-columns: minmax(0, 1.15fr) minmax(300px, 1fr); height: calc(100dvh - 250px); min-height: 420px; }
+  .chat { min-height: 0; }
+  .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) { .stage { height: auto; min-height: 0; } .chat { min-height: 460px; } }
+
+/* Cartões na conversa: o rótulo nunca quebra letra por letra; o valor é que quebra */
+.card li { grid-template-columns: 18px auto minmax(0, 1fr); }
+.card li span { white-space: nowrap; }
+.card li strong { overflow-wrap: anywhere; }
+
+/* Telas menores/baixas: o painel do robô rola por dentro em vez de cortar */
+@media (max-width: 1100px), (max-height: 900px) {
+  .core { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(34, 211, 238, 0.35) transparent; }
+}
+@media (max-width: 900px) { .core { overflow: visible; } }
+@media (max-width: 760px) and (orientation: portrait) { .core { overflow: visible; } }
+
+/* Tablets e telas baixas: botões de cena menores para caber mais */
+@media (max-width: 1100px), (max-height: 900px) {
+  .quick { gap: 6px; padding: 4px 16px 12px; }
+  .quick button:not(.hide-scene) { gap: 7px; padding: 7px 9px; border-radius: 9px; font-size: 0.74rem; line-height: 1.15; }
+  .quick button ion-icon { font-size: 15px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .quick { padding: 4px 12px 12px; }
+}
+
+/* ===== Início sempre do tamanho da tela (web, tablets e celular deitado): só rola por dentro ===== */
+@media (min-width: 761px), (orientation: landscape) and (max-height: 520px) {
+  .auron:has(> .stage) { display: flex; flex-direction: column; gap: 10px; height: calc(100dvh - var(--hdr, 112px) - var(--pad, 50px)); min-height: 0; }
+  .auron > .senses { flex: none; }
+  .auron > .stage { flex: 1 1 0; height: auto; min-height: 0; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .core, .chat { min-height: 0; }
+  .core { overflow-y: auto; }
+}
+/* sensores compactos: uma linha só quando cabe */
+@media (max-width: 1400px), (max-height: 900px) {
+  .senses { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .sense { gap: 8px; padding: 8px 10px; }
+  .sense > ion-icon { width: 16px; height: 16px; padding: 6px; border-radius: 8px; }
+  .sense-body small { font-size: 0.6rem; letter-spacing: 0.04em; }
+  .sense-body strong { font-size: 1.05rem; }
+  .sense-body strong.word { font-size: 0.95rem; }
+  .sense-body strong em { font-size: 0.64rem; }
+  .sense-foot, .sense .meter { display: none; }
+}
+@media (max-width: 1100px) and (min-width: 761px) { .senses { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: landscape) { .senses { grid-template-columns: repeat(6, minmax(0, 1fr)); } .sense > ion-icon { display: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .senses { grid-template-columns: repeat(6, minmax(0, 1fr)); } .sense > ion-icon { display: none; } .auron > .stage { order: 0; } }
+@media (max-width: 760px) and (orientation: portrait) { .senses { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sense-foot { display: block; } .sense .meter { display: block; } }
+
+/* Ajustes: ícones sempre visíveis nos sensores; barra do microfone compacta em telas médias */
+@media (min-width: 761px), (orientation: landscape) and (max-height: 520px) {
+  .auron:has(> .stage) { height: calc(100dvh - var(--hdr, 112px) - var(--pad, 50px) - 16px); }
+  .sense > ion-icon { display: grid !important; }
+}
+@media (max-width: 1400px), (max-height: 900px) {
+  .mic-dock { grid-template-columns: auto auto auto; justify-content: center; gap: 12px; margin: 8px 12px 10px; padding: 8px 12px; }
+  .dock-side, .dock-side.right { justify-content: center; }
+  .dock-toggle { gap: 6px; padding: 8px 10px; }
+  .dock-toggle small, .voice-select small, .voice-select .gear { display: none; }
+  .dock-toggle strong { font-size: 0.74rem; white-space: nowrap; }
+  .voice-select { padding: 8px 10px; }
+  .voice-select strong { font-size: 0.74rem; }
+  .mic { width: 58px; height: 58px; font-size: 24px; }
+  .mic-ring { inset: -6px; } .mic-ring.r2 { inset: -12px; }
+}
+@media (max-width: 1400px), (max-height: 900px) {
+  .voice-note { overflow: hidden; margin-top: 0; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; }
+}
+
+/* ===== Painel do robô estreito (qualquer aparelho): empilha robô e fala, barra do microfone só com ícones ===== */
+.core { container-type: inline-size; container-name: core; }
+@media (min-width: 761px) {
+@container core (max-width: 470px) {
+  .presence { grid-template-columns: 1fr; justify-items: center; gap: 8px; padding: 12px 14px 4px; }
+  .avatar { width: 120px; height: 120px; }
+  .head { transform: scale(0.62); }
+  .bubble { width: 100%; box-sizing: border-box; }
+  .bubble::before { display: none; }
+  .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px 12px 10px; }
+  .mic-dock { grid-template-columns: auto auto auto; justify-content: center; gap: 10px; margin: 6px 10px 8px; padding: 8px; }
+  .dock-toggle span, .voice-select span, .voice-select .gear { display: none; }
+  .dock-toggle, .voice-select { padding: 9px; }
+}
+}

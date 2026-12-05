@@ -209,3 +209,62 @@ h1 { margin: 0; font: 600 1.6rem 'Space Grotesk', sans-serif; }
 .scene-card .card-actions { margin-top: 0; }
 .scene-grid { grid-auto-rows: auto; }
 .new-card { min-height: 160px; }
+
+/* ===== Celular (≤760px): topo enxuto, abas e grupos em linha rolável ===== */
+@media (max-width: 760px) {
+  .automation { gap: 12px; }
+  .auto-head { display: grid; gap: 10px; }
+  .auto-head .eyebrow, .auto-head .subtitle { display: none; }
+  .auto-head h1 { margin: 0; font-size: 1.3rem; }
+  .head-side { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .head-side .sync-btn { justify-content: center; width: 100%; height: 42px; }
+  .save-state { justify-self: center; font-size: 0.74rem; }
+
+  .tabs { gap: 2px; }
+  .tabs button { flex: none; padding: 10px 10px; font-size: 0.82rem; white-space: nowrap; }
+  .tabs button ion-icon { display: none; }
+  .tabs button.add-top { height: 34px; padding: 0 12px; }
+  .tabs button.add-top ion-icon { display: inline-block; }
+
+  .group-bar { display: grid; gap: 8px; }
+  .group-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .group-chips::-webkit-scrollbar { display: none; }
+  .group-chips button { flex: none; }
+  .group-bar .organize { justify-content: center; width: 100%; }
+
+  .scene-card { padding: 12px; }
+  .scene-top { gap: 10px; }
+  .scene-title h3 { font-size: 1rem; }
+  .scene-top .run { padding: 0 12px; }
+}
+@media (max-width: 760px) { .auto-head > *, .head-side { width: 100%; } }
+@media (max-width: 760px) {
+  .auto-head { display: flex; flex-direction: column; align-items: stretch; }
+  .auto-head > *, .head-side { width: auto; }
+}
+@media (max-width: 760px) {
+  .group-chips { flex-wrap: wrap; overflow: visible; gap: 5px; }
+  .group-chips button { height: 30px; padding: 0 10px; font-size: 0.76rem; }
+  /* "Nova cena" vira botão + redondo no fim das abas */
+  .tabs button.add-top { justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 0; }
+  .tabs button.add-top ion-icon { font-size: 22px; }
+}
+@media (max-width: 760px) {
+  .tabs { flex-wrap: nowrap; }
+  .tabs button:not(.add-top) { flex: 0 1 auto; min-width: 0; }
+  .tabs button.add-top { flex: none; gap: 0; margin-right: 2px; line-height: 0; }
+}
+@media (max-width: 760px) { .group-bar { display: flex; flex-direction: column; align-items: stretch; } .group-bar > * { width: auto; } }
+
+/* Topo: no web não muda nada; no celular fica preso no alto e só as cenas rolam */
+.auto-top { display: contents; }
+@media (max-width: 760px) {
+  .auto-top { position: sticky; z-index: 20; top: -14px; display: grid; gap: 8px; margin: -14px -12px 0; padding: 12px 12px 10px; background: #020a15; border-bottom: 1px solid rgba(34, 211, 238, 0.18); box-shadow: 0 10px 18px -8px rgba(0, 0, 0, 0.7); }
+  .auto-top .save-state { display: none; }
+  .auto-top .head-side { gap: 0; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* 3 por linha no tablet: "Executar" vira botão redondo para o nome caber */
+  .scene-top .run { justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 0; gap: 0; }
+  .scene-top .run ion-icon { font-size: 16px; }
+}

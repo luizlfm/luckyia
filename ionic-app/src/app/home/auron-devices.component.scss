@@ -415,3 +415,67 @@ h1 { margin: 0; font: 600 1.6rem 'Space Grotesk', sans-serif; }
 
 .ghost.group-new { display: inline-flex; align-items: center; gap: 7px; height: 38px; }
 .ghost.group-new ion-icon { color: var(--cyan); }
+
+/* ===== Celular (≤760px): topo organizado e cards do tamanho do conteúdo ===== */
+@media (max-width: 760px) {
+  .devices { gap: 12px; }
+  .dev-head { display: grid; gap: 10px; }
+  .dev-head .eyebrow, .dev-head .subtitle { display: none; }
+  .dev-head h1 { margin: 0; font-size: 1.3rem; }
+  .head-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .head-side .summary { grid-column: 1 / -1; order: -1; }
+  .summary span { flex: 1; justify-content: center; padding: 8px 6px; }
+  .head-side .per-row { display: none; }
+  .head-side .ghost, .head-side .primary { justify-content: center; height: 40px; padding: 0 10px; font-size: 0.8rem; white-space: nowrap; }
+  .head-side:not(:has(.sync-btn)) .primary { grid-column: 1 / -1; }
+
+  .toolbar { display: grid; gap: 8px; padding-bottom: 10px; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters button { flex: none; height: 34px; padding: 0 11px; }
+  .tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
+  .tools .group-new { grid-column: 1 / -1; order: 5; height: 36px; justify-content: center; }
+  .tools select, .tools .search { width: 100%; min-width: 0; }
+  .search input { min-width: 0; width: 100%; }
+
+  .grid, .grid.set-cols { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
+  .card, .new-card { height: auto; overflow: visible; }
+  .new-card { min-height: 110px; }
+  .components { max-height: none; overflow: visible; }
+  .card .tuya-controls { flex: none; overflow: visible; }
+}
+@media (max-width: 760px) {
+  .head-side { grid-template-columns: 1fr; }
+  .head-side .summary { order: 0; }
+  .head-side .sync-btn { order: 1; }
+  .head-side .primary { order: 2; }
+  .head-side .ghost, .head-side .primary { width: 100%; height: 42px; }
+  .card { min-height: 0; }
+  .card-actions { margin-top: 4px; }
+}
+@media (max-width: 760px) {
+  /* Sincronizar + Adicionar lado a lado; resumo ocupa a linha inteira */
+  .head-side { grid-template-columns: 1fr 1fr; }
+  .head-side .summary { grid-column: 1 / -1; width: 100%; }
+  .head-side:not(:has(.sync-btn)) .primary { grid-column: 1 / -1; }
+  .head-side .ghost, .head-side .primary { gap: 5px; padding: 0 8px; font-size: 0.76rem; line-height: 1.15; white-space: normal; text-align: left; }
+}
+@media (max-width: 760px) {
+  .dev-head > *, .head-side { width: 100%; }
+  .head-side .summary span { flex: 1 1 0; }
+}
+@media (max-width: 760px) {
+  .dev-head { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .dev-head > *, .head-side { width: auto; }
+  .head-side { box-sizing: border-box; }
+  .head-side > * { min-width: 0; box-sizing: border-box; }
+}
+@media (max-width: 760px) {
+  /* filtros quebram em linhas (rolagem lateral não dá para perceber) */
+  .filters { flex-wrap: wrap; overflow: visible; gap: 5px; }
+  .filters button { height: 32px; padding: 0 10px; border-color: var(--line); font-size: 0.78rem; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* status vira só a bolinha para o nome caber */
+  .card .status { gap: 0; padding: 5px 7px; font-size: 0; }
+}

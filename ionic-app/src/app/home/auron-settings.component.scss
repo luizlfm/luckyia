@@ -155,3 +155,11 @@ textarea:focus { border-color: var(--cyan); }
   .say-form { grid-template-columns: 1fr; } .say-arrow { display: none; }
   .tabs { overflow-x: auto; } .tabs button { flex-shrink: 0; }
 }
+@media (max-width: 760px) {
+  .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; overflow: visible; border-bottom: 0; }
+  .tabs button { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; height: 58px; padding: 0 2px; border: 1px solid rgba(34, 211, 238, 0.16); border-radius: 12px; background: rgba(8, 20, 34, 0.6); font-size: 0.64rem; line-height: 1.1; text-align: center; white-space: normal; }
+  .tabs button ion-icon { font-size: 19px; }
+  .tabs button span { position: absolute; top: 3px; right: 4px; margin: 0; padding: 0 5px; font-size: 0.58rem; }
+  .tabs button.selected { border-color: rgba(34, 211, 238, 0.6); background: rgba(34, 211, 238, 0.12); color: #fff; }
+  .tabs button.selected::after { display: none; }
+}

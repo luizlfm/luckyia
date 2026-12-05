@@ -1,4 +1,11 @@
 <section class="ai">
+  <label class="m-select"><ion-icon name="layers-outline" aria-hidden="true"></ion-icon><select [value]="manage || ''" (change)="manage = $any($event.target).value || null" aria-label="Seção">
+    <option value="" [selected]="!manage">Visão geral</option>
+    <option value="facts" [selected]="manage === 'facts'">Fatos ({{ facts.length }})</option>
+    <option value="commands" [selected]="manage === 'commands'">Comandos ({{ taught.length }})</option>
+    <option value="prefs" [selected]="manage === 'prefs'">Preferências</option>
+    <option value="tips" [selected]="manage === 'tips'">Sugestões ({{ suggestions.length }})</option>
+  </select></label>
   <nav class="page-tabs" role="tablist" aria-label="Inteligência artificial">
     <button type="button" role="tab" [class.selected]="!manage" (click)="manage = null"><ion-icon name="grid-outline" aria-hidden="true"></ion-icon>Visão geral</button>
     <button type="button" role="tab" [class.selected]="manage === 'facts'" (click)="manage = 'facts'"><ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>Fatos <span>{{ facts.length }}</span></button>

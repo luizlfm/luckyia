@@ -1,4 +1,6 @@
 <section class="automation">
+  <!-- Topo fixo (no celular fica parado e só as cenas rolam) -->
+  <div class="auto-top">
   <header class="auto-head">
     <div>
       <p class="eyebrow">AUTOMAÇÃO</p>
@@ -18,16 +20,10 @@
         }
       </span>
       <div class="per-row" role="group" aria-label="Cards por linha"><span>Por linha</span>
-        @for (option of perRowOptions; track option) { <button type="button" [class.selected]="perRow === option" [title]="option ? option + ' cards por linha' : 'Automático (ajusta à tela)'" (click)="setPerRow(option)">{{ option || 'Auto' }}</button> }
+        @for (option of perRowOptions; track option) { <button type="button" [class.selected]="perRowEffective === option" [title]="option ? option + ' cards por linha' : 'Automático (ajusta à tela)'" (click)="setPerRow(option)">{{ option || 'Auto' }}</button> }
       </div>
     </div>
   </header>
-
-  @if (isExample) {
-    <p class="example-note"><ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>Estes são exemplos para começar. Edite à vontade — ao mudar qualquer coisa, eles passam a ser seus.</p>
-  }
-
-  @if (syncNote) { <p class="sync-note"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ syncNote }}</p> }
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" [class.selected]="view === 'scenes'" [attr.aria-selected]="view === 'scenes'" (click)="view = 'scenes'"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>Cenas <span>{{ file.scenes.length }}</span></button>
     <button type="button" role="tab" [class.selected]="view === 'commands'" [attr.aria-selected]="view === 'commands'" (click)="view = 'commands'"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>Comandos de voz <span>{{ file.commands.length }}</span></button>
@@ -38,10 +34,13 @@
       <button type="button" class="add-top" (click)="newCommand()"><ion-icon name="add" aria-hidden="true"></ion-icon>Novo comando</button>
     }
   </nav>
-
-  <!-- ===================== CENAS (cards de tamanho padrão) ===================== -->
   @if (view === 'scenes') {
     <div class="group-bar">
+      <label class="m-select"><ion-icon name="folder-outline" aria-hidden="true"></ion-icon><select [(ngModel)]="groupFilter" aria-label="Grupo de cenas">
+        <option value="">Todas as cenas ({{ file.scenes.length }})</option>
+        @for (g of sceneGroups; track g.name) { <option [value]="g.name">{{ g.name }} ({{ g.count }})</option> }
+        @if (sceneGroups.length && ungroupedCount) { <option value="__none">Sem grupo ({{ ungroupedCount }})</option> }
+      </select></label>
       <div class="group-chips" role="tablist" aria-label="Grupos de cenas">
         <button type="button" role="tab" [class.selected]="!groupFilter" (click)="groupFilter = ''">Todas <span>{{ file.scenes.length }}</span></button>
         @for (g of sceneGroups; track g.name) { <button type="button" role="tab" [class.selected]="groupFilter === g.name" (click)="groupFilter = g.name"><ion-icon name="folder-outline" aria-hidden="true"></ion-icon>{{ g.name }} <span>{{ g.count }}</span></button> }
@@ -49,7 +48,18 @@
       </div>
       @if (ungroupedCount) { <button type="button" class="ghost organize" (click)="organizeByRoom()" title="Agrupa pelo cômodo que aparece no nome da cena"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon>Organizar por cômodo</button> }
     </div>
-    <div class="scene-grid" [class.set-cols]="perRow > 0" [class.dense]="perRow >= 5" [style.--cols]="perRow || null">
+  }
+  </div>
+
+  @if (isExample) {
+    <p class="example-note"><ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>Estes são exemplos para começar. Edite à vontade — ao mudar qualquer coisa, eles passam a ser seus.</p>
+  }
+
+  @if (syncNote) { <p class="sync-note"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ syncNote }}</p> }
+
+  <!-- ===================== CENAS (cards de tamanho padrão) ===================== -->
+  @if (view === 'scenes') {
+    <div class="scene-grid" [class.set-cols]="perRowEffective > 0" [class.dense]="perRowEffective >= 5" [style.--cols]="perRowEffective || null">
       @for (scene of visibleScenes; track scene.id) {
         <article class="scene-card" [class.ran]="ranId === scene.id">
           <div class="scene-top">

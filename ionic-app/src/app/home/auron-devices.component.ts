@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, inject, HostListener } from '@angular/core';
 import { Subscription, catchError, exhaustMap, firstValueFrom, of, timer } from 'rxjs';
 import { BRIDGE_PORT, savedAddress } from './bridge-config';
 import { ClimateEvent, validClimateReading } from './climate-reading';
@@ -171,7 +171,19 @@ export class AuronDevicesComponent implements OnInit, OnDestroy {
     this.navigate.emit(target);
   }
   /** Cards por linha (0 = automático), guardado neste navegador. */
-  readonly perRowOptions = [0, 3, 4, 5, 6];
+  /** Recalcula as opções de "por linha" ao girar/redimensionar a tela. */
+  @HostListener('window:resize') onResize(): void { /* dispara a detecção de mudanças */ }
+
+  private readonly allPerRow = [0, 2, 3, 4, 5, 6];
+  /** Máximo de cards por linha que cabe nesta largura de tela (mesmos limites do CSS). */
+  get maxPerRow(): number {
+    const w = typeof window === 'undefined' ? 1920 : window.innerWidth;
+    return w <= 760 ? 1 : w <= 900 ? 2 : w <= 1100 ? 3 : w <= 1400 ? 4 : 6;
+  }
+  /** Só mostra opções que realmente funcionam nesta tela. */
+  get perRowOptions(): number[] { return this.allPerRow.filter((n) => n <= this.maxPerRow && (n !== 2 || this.maxPerRow <= 3)); }
+  /** Valor que está valendo de fato (o escolhido, limitado ao que cabe). */
+  get perRowEffective(): number { return this.perRow ? Math.min(this.perRow, this.maxPerRow) : 0; }
   perRow = Number(localStorage.getItem('auron.perRow.dispositivos')) || 0;
   setPerRow(value: number): void {
     this.perRow = value;

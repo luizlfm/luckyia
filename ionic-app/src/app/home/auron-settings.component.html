@@ -17,6 +17,12 @@
   </header>
 
   <!-- Abas -->
+  <label class="m-select"><ion-icon name="layers-outline" aria-hidden="true"></ion-icon><select [(ngModel)]="tab" aria-label="Seção">
+    <option value="geral">Geral</option>
+    <option value="rede">Rede e aparelhos ({{ clients.length }})</option>
+    <option value="voz">Voz e pronúncia ({{ sayList.length }})</option>
+    <option value="servicos">Serviços ({{ okCount }}/{{ summary.length }})</option>
+  </select></label>
   <nav class="tabs" role="tablist" aria-label="Seções">
     <button type="button" role="tab" [class.selected]="tab === 'geral'" (click)="tab = 'geral'"><ion-icon name="toggle-outline" aria-hidden="true"></ion-icon>Geral</button>
     <button type="button" role="tab" [class.selected]="tab === 'rede'" (click)="tab = 'rede'"><ion-icon name="wifi-outline" aria-hidden="true"></ion-icon>Rede e aparelhos<span>{{ clients.length }}</span></button>

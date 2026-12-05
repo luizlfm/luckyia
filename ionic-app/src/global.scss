@@ -70,3 +70,33 @@
 
 /* Mapas (rota no chat do LUCKY IA) */
 @import 'leaflet/dist/leaflet';
+
+/* ===== Celular (≤760px): nada passa da largura da tela ===== */
+@media (max-width: 760px) {
+  app-home .page-content :is(div, section, header, footer, nav, article, aside, form, main, ul, ol, li, label, fieldset) { min-width: 0; }
+  app-home .page-content .column { max-width: 100%; overflow-x: clip; }
+}
+
+/* ===== Celular: abas/filtros viram um seletor (select) ===== */
+.m-select { display: none; }
+@media (max-width: 760px) {
+  .m-select { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid rgba(34, 211, 238, 0.4); border-radius: 12px; background: linear-gradient(180deg, #0c1b2c, #08121e); color: #e6f1fb; }
+  .m-select > ion-icon { flex: none; color: #22d3ee; font-size: 18px; }
+  .m-select::after { content: ''; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border-right: 2px solid #22d3ee; border-bottom: 2px solid #22d3ee; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+  .m-select select { flex: 1; min-width: 0; height: 100%; padding-right: 22px; border: 0; outline: 0; background: transparent; color: inherit; font: 600 0.9rem 'DM Sans', sans-serif; appearance: none; -webkit-appearance: none; color-scheme: dark; }
+  .m-select select option { background: #0b1828; color: #e6f1fb; }
+  app-auron-devices .filters,
+  app-auron-automation .group-chips,
+  app-auron-settings .tabs,
+  app-auron-learning .page-tabs > button[role='tab'] { display: none !important; }
+}
+@media (max-width: 760px) {
+  /* LUCKY IA: abas com ícone (sem select) */
+  app-auron-learning .m-select { display: none !important; }
+  app-auron-learning .page-tabs > button[role='tab'] { display: flex !important; }
+}
+@media (max-width: 760px) {
+  /* Configurações: abas com ícone (sem select) */
+  app-auron-settings .m-select { display: none !important; }
+  app-auron-settings .tabs { display: grid !important; }
+}

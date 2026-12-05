@@ -76,7 +76,9 @@
       <button type="button" [class.selected]="filter === 'online'" (click)="setFilter('online')">Online <span>{{ onlineCount }}</span></button>
       <button type="button" [class.selected]="filter === 'offline'" (click)="setFilter('offline')">Offline <span>{{ offlineCount }}</span></button>
     </div>
-    <div class="camera-controls">
+    <button type="button" class="tools-toggle" [class.open]="toolsOpen" [attr.aria-expanded]="toolsOpen" (click)="toolsOpen = !toolsOpen"><ion-icon name="options-outline" aria-hidden="true"></ion-icon>Opções<ion-icon class="chev" [name]="toolsOpen ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon></button>
+    @if (toolsOpen) { <button type="button" class="tools-scrim" aria-label="Fechar opções" (click)="toolsOpen = false"></button> }
+    <div class="camera-controls" [class.open]="toolsOpen">
       <label class="camera-search"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><input type="search" [(ngModel)]="query" (ngModelChange)="page = 0" placeholder="Buscar câmera..." aria-label="Buscar câmera" /></label>
       <div class="segmented layout-group" role="group" aria-label="Telas por página">
         @for (option of layoutOptions; track option.size) {
@@ -106,16 +108,17 @@
           <ion-icon [name]="alertsArmed ? 'notifications' : 'notifications-outline'" aria-hidden="true"></ion-icon>Alertas<span>{{ alertsSummary }}</span>
         </button>
       }
+      <button type="button" class="sort-button" title="Escolher a ordem das câmeras" (click)="sorting = true; toolsOpen = false"><ion-icon name="swap-vertical-outline" aria-hidden="true"></ion-icon>Ordenar câmeras</button>
       <button type="button" class="icon-button" title="Restaurar organização padrão" aria-label="Restaurar organização padrão" (click)="resetOrganizer()"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></button>
     </div>
   </section>
 
   @if (visionOn && vision; as v) {
-    <section class="vision-panel" aria-label="Contagem de movimento por câmera">
+    <section class="vision-panel" [class.m-open]="statsOpen" aria-label="Contagem de movimento por câmera">
       <header class="vision-head">
-        <div class="vision-intro">
+        <div class="vision-intro" (click)="statsOpen = !statsOpen">
           <span class="vision-live"><i></i>Analisando</span>
-          <strong>Passaram hoje <span class="grand-total">{{ visionTotal }}</span></strong>
+          <strong>Passaram hoje <span class="grand-total">{{ visionTotal }}</span><ion-icon class="m-chev" [name]="statsOpen ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon></strong>
           <small>Só objetos em movimento · cada um contado uma vez</small>
         </div>
         @if (!countsExpanded) {
@@ -190,7 +193,10 @@
         draggable="true" (dragstart)="onDragStart(camera, $event)" (dragover)="onDragOver(camera, $event)" (dragleave)="dropTarget = null" (drop)="onDrop(camera, $event)" (dragend)="onDragEnd()">
         <div class="tile-media" role="button" tabindex="0" (dblclick)="openDetails(camera)" (keydown.enter)="openDetails(camera)" [attr.aria-label]="'Abrir detalhes de ' + camera.name">
           @if (configured) {
-            <video #cameraPlayer data-role="tile" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, qualityOf(camera))" autoplay muted playsinline (loadeddata)="onFrameLoaded(camera)" (error)="onFrameError(camera)"></video>
+            <video #cameraPlayer data-role="tile" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, qualityOf(camera))" autoplay muted playsinline (loadstart)="onFrameStart(camera)" (loadeddata)="onFrameLoaded(camera)" (error)="onFrameError(camera)"></video>
+            @if (camera.status === 'online' && !playing.has(camera.channel)) {
+              <div class="tile-loading"><span class="spinner" aria-hidden="true"></span><span>Carregando…</span></div>
+            }
           } @else {
             <div class="tile-signal disconnected"><ion-icon name="videocam-off-outline" aria-hidden="true"></ion-icon><strong>Desconectado</strong><span>{{ bridgeOnline ? 'Conecte o DVR para ver a imagem' : 'Ponte de vídeo offline' }}</span></div>
           }
@@ -247,6 +253,25 @@
       }
       <button type="button" aria-label="Próxima página" (click)="changePage(1)"><ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></button>
     </nav>
+  }
+
+  @if (sorting) {
+    <div class="dialog-scrim sort-scrim" (click)="sorting = false">
+      <section class="sort-sheet" role="dialog" aria-modal="true" aria-label="Ordenar câmeras" (click)="$event.stopPropagation()">
+        <header class="sort-head"><ion-icon name="swap-vertical-outline" aria-hidden="true"></ion-icon><div><h2>Ordenar câmeras</h2><small>Use as setas. A ordem é salva sozinha.</small></div></header>
+        <ol class="sort-list">
+          @for (camera of orderedCameras; track camera.channel; let i = $index, last = $last) {
+            <li [class.off]="camera.status !== 'online'">
+              <b>{{ i + 1 }}</b>
+              <span class="sort-name"><strong>{{ camera.name }}</strong><small>{{ cameraTag(camera) }} · {{ camera.status === 'online' ? 'online' : 'sem sinal' }}</small></span>
+              <button type="button" [disabled]="i === 0" [attr.aria-label]="'Subir ' + camera.name" (click)="moveCamera(camera, -1)"><ion-icon name="chevron-up" aria-hidden="true"></ion-icon></button>
+              <button type="button" [disabled]="last" [attr.aria-label]="'Descer ' + camera.name" (click)="moveCamera(camera, 1)"><ion-icon name="chevron-down" aria-hidden="true"></ion-icon></button>
+            </li>
+          }
+        </ol>
+        <footer class="sort-foot"><button type="button" class="confirm-cancel" (click)="resetOrder()">Ordem padrão</button><button type="button" class="confirm-ok" (click)="sorting = false">Pronto</button></footer>
+      </section>
+    </div>
   }
 
   @if (toast) { <div class="toast" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>{{ toast }}</div> }
@@ -404,6 +429,7 @@
               <button type="button" [class.selected]="detailQuality === 'hd'" [attr.aria-pressed]="detailQuality === 'hd'" (click)="setDetailQuality('hd')">HD</button>
               <button type="button" [class.selected]="detailQuality === 'sd'" [attr.aria-pressed]="detailQuality === 'sd'" (click)="setDetailQuality('sd')">SD</button>
             </div>
+            <button type="button" class="icon-button" [class.selected]="showInfo" [title]="showInfo ? 'Esconder informações' : 'Mostrar informações'" [attr.aria-pressed]="showInfo" (click)="showInfo = !showInfo"><ion-icon [name]="showInfo ? 'information-circle' : 'information-circle-outline'" aria-hidden="true"></ion-icon></button>
             <button type="button" class="icon-button" title="Capturar foto" aria-label="Capturar foto" [disabled]="!configured" (click)="takeSnapshot()"><ion-icon name="camera-outline" aria-hidden="true"></ion-icon></button>
             <button type="button" class="icon-button" title="Tela cheia" aria-label="Tela cheia" (click)="toggleFullscreen()"><ion-icon name="expand-outline" aria-hidden="true"></ion-icon></button>
             <button type="button" class="icon-button" title="Fechar (Esc)" aria-label="Fechar detalhes" (click)="closeDetails()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
@@ -434,6 +460,7 @@
           @if (snapshotNotice) { <span class="stage-notice" role="status">{{ snapshotNotice }}</span> }
         </div>
 
+        @if (showInfo) {
         <div class="dialog-details">
           <span><small>Localização</small><strong>{{ camera.location || '—' }}</strong></span>
           <span><small>Canal DVR</small><strong>{{ camera.channel }}</strong></span>
@@ -451,6 +478,7 @@
           }
           <span class="integration-note">{{ configured ? (camera.error || 'Imagem ao vivo de ' + siteName(camera.site) + '.') : 'Conecte o DVR para iniciar os streams dos canais.' }} <kbd>←</kbd> <kbd>→</kbd> trocam de câmera · <kbd>Esc</kbd> fecha.</span>
         </div>
+        }
       </section>
     </div>
   }

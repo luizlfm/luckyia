@@ -197,6 +197,9 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   bridgeOnline = false;
   configured = false;
   settingsOpen = false;
+  /** Celular: menu suspenso com os controles do mosaico e contagem recolhível. */
+  toolsOpen = false;
+  statsOpen = false;
   connecting = false;
   showPassword = false;
   message = '';
@@ -784,6 +787,26 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     this.savePreferences();
   }
 
+  /** Janela "Ordenar câmeras" (funciona no celular, onde não dá para arrastar). */
+  sorting = false;
+  /** Informações abaixo da imagem na janela da câmera (celular deitado começa escondido). */
+  showInfo = typeof window === 'undefined' || window.innerHeight >= 520;
+
+  resetOrder(): void {
+    this.order = this.cameras.map((camera) => camera.channel).sort((a, b) => a - b);
+    this.savePreferences();
+  }
+
+  moveCamera(camera: CameraRecord, step: number): void {
+    const order = this.orderedCameras.map((item) => item.channel);
+    const from = order.indexOf(camera.channel);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    [order[from], order[to]] = [order[to], order[from]];
+    this.order = order;
+    this.savePreferences();
+  }
+
   onDragEnd(): void {
     this.draggingChannel = null;
     this.dropTarget = null;
@@ -1013,11 +1036,20 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     return this.multiSite ? `${this.siteName(camera.site)} · ${camera.id}` : camera.id;
   }
 
+  /** Canais com imagem já na tela (some o "Carregando…"). */
+  readonly playing = new Set<number>();
+
+  onFrameStart(camera: CameraChannel): void {
+    this.playing.delete(camera.channel);
+  }
+
   onFrameLoaded(camera: CameraChannel): void {
+    this.playing.add(camera.channel);
     this.setStatus(camera.channel, 'online');
   }
 
   onFrameError(camera: CameraChannel): void {
+    this.playing.delete(camera.channel);
     this.setStatus(camera.channel, 'offline');
   }
 

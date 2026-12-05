@@ -203,3 +203,53 @@ button.kpi:hover { border-color: rgba(34, 211, 238, 0.7); }
 .ai-box-head > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .ai-box-head small { color: var(--muted, #8fa6bd); font-size: 0.76rem; }
 .ai-box-head .icon { display: grid; flex-shrink: 0; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(167, 139, 250, 0.18); color: #c4b5fd; font-size: 18px; }
+
+/* ===== Celular (≤760px): tudo empilhado, altura pelo conteúdo ===== */
+@media (max-width: 760px) {
+  .ai { height: auto; min-height: 0; }
+  .overview { display: flex; flex-direction: column; gap: 10px; }
+  .row2, .row3, .brain-body { grid-template-columns: 1fr; }
+  .brain-art img { max-height: 200px; }
+  .panel { min-height: 0; }
+  .temp-chart { min-height: 180px; }
+  .tab-panel, .tab-body { overflow: visible; }
+  .page-tabs { display: grid; gap: 8px; }
+  .page-tabs .tab-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+  .tab-actions button { justify-content: center; width: 100%; }
+  .voice-body { flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  /* indicadores: 2 por linha, ícone em cima */
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; }
+  .kpi-img, .kpi-img.small { width: 36px; height: 36px; }
+  .kpi-body { display: grid; gap: 1px; min-width: 0; }
+  .kpi small { font-size: 0.72rem; line-height: 1.2; }
+  .kpi strong { font-size: 1.45rem; }
+  .kpi em { flex-wrap: wrap; gap: 4px; font-size: 0.7rem; }
+  .kpi em .chip { font-size: 0.66rem; }
+}
+@media (max-width: 760px) {
+  .page-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .page-tabs > button[role='tab'] { position: relative; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px; border: 1px solid rgba(34, 211, 238, 0.16); border-radius: 12px; background: rgba(8, 20, 34, 0.6); font-size: 0.66rem; line-height: 1.1; text-align: center; }
+  .page-tabs > button[role='tab'] ion-icon { font-size: 19px; }
+  .page-tabs > button[role='tab'] span { position: absolute; top: 3px; right: 4px; padding: 0 5px; font-size: 0.58rem; }
+  .page-tabs > button[role='tab'].selected { border-color: rgba(34, 211, 238, 0.6); background: rgba(34, 211, 238, 0.12); color: #fff; }
+  .page-tabs .tab-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .page-tabs > button[role='tab'] { font-size: 0.6rem; letter-spacing: -0.01em; }
+  .tab-actions button { padding: 0 6px; font-size: 0.74rem; white-space: nowrap; }
+}
+
+/* ===== Tablets e telas baixas: sem altura fixa (nada se sobrepõe), rola a página ===== */
+@media (min-width: 761px) and (max-width: 1100px), (min-width: 761px) and (max-height: 820px) {
+  .ai { height: auto; min-height: 0; }
+  .overview { display: flex; flex-direction: column; gap: 12px; }
+  .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .row3 { grid-template-columns: 1fr; }
+  .panel { min-height: 0; }
+  .brain-art img { max-height: 220px; }
+  .temp-chart { min-height: 200px; }
+  .tab-panel, .tab-body { overflow: visible; }
+}

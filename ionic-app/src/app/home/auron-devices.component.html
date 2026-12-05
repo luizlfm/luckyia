@@ -15,13 +15,14 @@
         <span class="bad"><i></i><strong>{{ offlineCount }}</strong>offline</span>
       </div>
       <div class="per-row" role="group" aria-label="Cards por linha"><span>Por linha</span>
-        @for (option of perRowOptions; track option) { <button type="button" [class.selected]="perRow === option" [title]="option ? option + ' cards por linha' : 'Automático (ajusta à tela)'" (click)="setPerRow(option)">{{ option || 'Auto' }}</button> }
+        @for (option of perRowOptions; track option) { <button type="button" [class.selected]="perRowEffective === option" [title]="option ? option + ' cards por linha' : 'Automático (ajusta à tela)'" (click)="setPerRow(option)">{{ option || 'Auto' }}</button> }
       </div>
       <button type="button" class="primary" (click)="openNew()"><ion-icon name="add" aria-hidden="true"></ion-icon>Adicionar dispositivo</button>
     </div>
   </header>
 
   <div class="toolbar">
+    <label class="m-select"><ion-icon name="funnel-outline" aria-hidden="true"></ion-icon><select [(ngModel)]="filter" aria-label="Tipo de dispositivo">@for (item of filters; track item.id) { <option [ngValue]="item.id">{{ item.label }} ({{ countFor(item.id) }})</option> }</select></label>
     <div class="filters" role="tablist">
       @for (item of filters; track item.id) {
         <button type="button" role="tab" [class.selected]="filter === item.id" [attr.aria-selected]="filter === item.id" (click)="filter = item.id">{{ item.label }} <span>{{ countFor(item.id) }}</span></button>
@@ -40,7 +41,7 @@
     </div>
   </div>
 
-  <div class="grid" [class.set-cols]="perRow > 0" [class.dense]="perRow >= 5" [style.--cols]="perRow || null">
+  <div class="grid" [class.set-cols]="perRowEffective > 0" [class.dense]="perRowEffective >= 5" [style.--cols]="perRowEffective || null">
     @for (card of filteredCards; track card.id) {
       <article class="card" [class.builtin]="card.builtIn" [attr.data-online]="card.online" tabindex="0" role="button" [attr.aria-label]="'Detalhes de ' + card.name" (click)="openDetails(card)" (keydown.enter)="openDetails(card)">
         <div class="card-top">
