@@ -48,21 +48,25 @@ export function parseMusic(raw: string, connected: boolean): MusicIntent | null 
   }
 
   // 2) controles. "para"/"volta" sozinhos são de outros comandos (cancelar, voltar de tela): só com "música".
+  // 2) volume vem ANTES dos controles: "aumenta o volume PARA 70" não é "parar"
+  const volumeWord = /\b(volume|aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|mais alto|mais baixo)\b/.test(text);
+  if (volumeWord && (musical || connected) && (musical || !/\b(tv|televisao|caixa|arduino|buzzer|som|bipe|campainha|alarme)\b/.test(text))) {
+    const number = /\b(\d{1,3})\s*(%|por cento)?/.exec(text);
+    if (number) return { kind: 'volume', value: Math.min(100, Number(number[1])) };
+    if (/\b(maximo|todo|tudo)\b/.test(text)) return { kind: 'volume', value: 100 };
+    return { kind: 'volume', delta: /\b(aumenta|aumentar|aumente|mais alto)\b/.test(text) ? 20 : -20 };
+  }
+
   // Aceita qualquer jeito de falar: "muda a música", "troca de música", "passar para a próxima", "pula essa"…
   const nextWord = /\b(proxima|outra musica|outra faixa|pula essa|pular essa|passa essa)\b/.test(text);
   const changeVerb = /\b(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)\b/.test(text);
   if (musical || connected || nextWord) {
     if (/\banterior\b/.test(text) || /\b(volta|voltar|volte|retorna)\b.*\b(musica|faixa)\b/.test(text) && !/\b(volta|voltar) a tocar\b/.test(text)) return { kind: 'control', action: 'previous' };
     if (nextWord || (changeVerb && (musical || /^(muda|mudar|mude|troca|trocar|troque|passa|passar|passe|pula|pular|pule|avanca|avancar|skip)$/.test(text)))) return { kind: 'control', action: 'next' };
-    if (/^(pausa|pause|pausar)\b/.test(text) || (musical && /\b(pausa|pause|pausar|para|parar|pare|desliga|desligar)\b/.test(text))) return { kind: 'control', action: 'pause' };
+    // "para" só no começo ("para a música"), nunca no meio da frase ("… para 70")
+    if (/^(pausa|pause|pausar)\b/.test(text) || (musical && (/\b(pausa|pause|pausar)\b/.test(text) || /^(para|parar|pare|desliga|desligar|desliga o|para o)\b/.test(text)))) return { kind: 'control', action: 'pause' };
     if (/\b(continua|continuar|continue|despausa|despausar|retoma|retomar|volta a tocar|voltar a tocar)\b/.test(text) && (musical || /^(continua|continuar|continue|despausa|despausar|retoma|retomar|volta a tocar|voltar a tocar)$/.test(text))) return { kind: 'control', action: 'play' };
   }
 
-  // 3) volume da música (o do Arduino é de 1 a 5, sem dizer "música")
-  if (musical && /\b(volume|aumenta|aumentar|abaixa|abaixar|diminui|diminuir|mais alto|mais baixo)\b/.test(text)) {
-    const number = /\b(\d{1,3})\b/.exec(text);
-    if (number) return { kind: 'volume', value: Math.min(100, Number(number[1])) };
-    return { kind: 'volume', delta: /\b(aumenta|aumentar|mais alto)\b/.test(text) ? 15 : -15 };
-  }
   return null;
 }
