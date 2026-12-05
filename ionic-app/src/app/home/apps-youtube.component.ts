@@ -155,8 +155,28 @@ export class AppsYoutubeComponent implements OnInit, OnDestroy {
     if (prev) this.play(prev); else { this.command('seekTo', [0, true]); this.ytTime = 0; }
   }
 
+  @ViewChild('playerBox') playerBox?: ElementRef<HTMLElement>;
+  readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
+  captions = false;
+  speed = 1;
+  private readonly speeds = [1, 1.25, 1.5, 2, 0.75];
+
+  /** Tela cheia do player inteiro (vídeo + controles do LUCKY). */
   fullscreen(): void {
-    void this.frame?.nativeElement.requestFullscreen?.().catch(() => undefined);
+    if (document.fullscreenElement) { void document.exitFullscreen().catch(() => undefined); return; }
+    const box = this.playerBox?.nativeElement ?? this.frame?.nativeElement;
+    void box?.requestFullscreen?.().catch(() => undefined);
+  }
+
+  toggleCaptions(): void {
+    this.captions = !this.captions;
+    if (this.captions) { this.command('loadModule', ['captions']); this.command('setOption', ['captions', 'track', { languageCode: 'pt' }]); }
+    else this.command('unloadModule', ['captions']);
+  }
+
+  cycleSpeed(): void {
+    this.speed = this.speeds[(this.speeds.indexOf(this.speed) + 1) % this.speeds.length];
+    this.command('setPlaybackRate', [this.speed]);
   }
 
   ngOnInit(): void {
@@ -225,8 +245,8 @@ export class AppsYoutubeComponent implements OnInit, OnDestroy {
     this.current = video;
     // youtube-nocookie: player oficial sem cookies de rastreio até tocar
     // enablejsapi: deixa os botões do LUCKY (pausar, avançar, volume…) controlarem o player
-    this.ytState = 3; this.ytTime = 0; this.ytDuration = video.duration || 0;
-    this.playerUrl = this.sanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`);
+    this.ytState = 3; this.ytTime = 0; this.ytDuration = video.duration || 0; this.speed = 1; this.captions = false;
+    this.playerUrl = this.sanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=0&iv_load_policy=3&cc_lang_pref=pt&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`);
     this.hub.youtubePlaying = true;
     this.history = [video, ...this.history.filter((v) => v.id !== video.id)].slice(0, 20);
     this.write(HISTORY_KEY, this.history);

@@ -1,4 +1,4 @@
-﻿/* Visual próximo do YouTube original (tema escuro): barra de busca central, player grande,
+/* Visual próximo do YouTube original (tema escuro): barra de busca central, player grande,
    título/canal embaixo e "A seguir" com miniaturas grandes à direita. */
 :host { --red: #ff0033; --bg: #0f0f0f; --bg2: #272727; --bg3: #3f3f3f; --line: #303030; --muted: #aaaaaa; --text: #f1f1f1; display: block; height: 100%; min-height: 0; }
 
@@ -30,21 +30,29 @@
 .yt-player { position: relative; width: min(100%, calc((100dvh - 230px) * 16 / 9)); aspect-ratio: 16 / 9; margin-inline: auto; overflow: hidden; border-radius: 12px; background: #000; scroll-margin-top: 10px; }
 .yt-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
-/* controles do LUCKY logo abaixo do player, discretos */
-.ctl { display: grid; gap: 2px; margin-top: 8px; padding: 4px 10px 6px; border-radius: 12px; background: #1a1a1a; }
-.ctl-seek { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
-.ctl-seek input { flex: 1; height: 4px; accent-color: var(--red); cursor: pointer; }
-.ctl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ctl-main, .ctl-side { display: flex; align-items: center; gap: 4px; }
-.cb { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 1px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--text); font-size: 20px; cursor: pointer; }
-.cb:hover { background: var(--bg2); }
-.cb small { font-size: 0.6rem; font-weight: 700; }
-.cb.big { width: 42px; height: 42px; background: var(--text); color: #0f0f0f; font-size: 20px; }
-.cb.big:hover { background: #d9d9d9; }
-.cb.sm { width: 34px; height: 34px; font-size: 18px; }
-.cb.sm.on { color: var(--red); }
-.ctl-side .vol { width: 96px; height: 4px; accent-color: var(--text); cursor: pointer; }
-
+/* controles do LUCKY por cima do vídeo, como no YouTube (aparecem ao passar o mouse ou pausado) */
+.yt-player:fullscreen { width: 100%; max-height: none; border-radius: 0; }
+.ov { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 4px; padding: 40px 12px 8px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.yt-player:hover .ov, .yt-player.paused .ov, .yt-player.touch .ov, .ov:focus-within { opacity: 1; pointer-events: auto; }
+.ov-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ov-left, .ov-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.grp { display: inline-flex; align-items: center; height: 44px; padding: 0 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.45); }
+.ob { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 22px; cursor: pointer; transition: background 0.15s; }
+.grp .ob { width: 40px; background: transparent; }
+.ob:hover { background: rgba(255, 255, 255, 0.18); }
+.ob.on { color: #ff4e45; }
+.ob.speed { width: auto; min-width: 44px; padding: 0 10px; font-size: 0.82rem; font-weight: 700; }
+.time { padding: 0 14px; color: #fff; font-size: 0.86rem; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* barra de progresso vermelha, fina, que engrossa no hover */
+.ov-seek, .ov-vol { -webkit-appearance: none; appearance: none; height: 3px; margin: 0; border-radius: 2px; background: linear-gradient(to right, var(--fill, #f00) var(--p, 0%), rgba(255, 255, 255, 0.3) var(--p, 0%)); cursor: pointer; transition: height 0.12s; }
+.ov-seek { width: 100%; }
+.ov-seek:hover { height: 5px; }
+.ov-vol { --fill: #fff; width: 0; opacity: 0; transition: width 0.2s, opacity 0.2s, margin 0.2s; }
+.vol-grp:hover .ov-vol, .ov-vol:focus { width: 64px; margin: 0 10px 0 2px; opacity: 1; }
+.ov-seek::-webkit-slider-thumb, .ov-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border: 0; border-radius: 50%; background: #f00; }
+.ov-vol::-webkit-slider-thumb { background: #fff; }
+.ov-seek::-moz-range-thumb, .ov-vol::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #f00; }
+.ov-seek:disabled { opacity: 0.5; }
 /* título e canal como no YouTube */
 .watch-info { display: grid; gap: 10px; margin-top: 12px; }
 .wi-text h3 { display: -webkit-box; margin: 0; overflow: hidden; font-size: 1.25rem; font-weight: 700; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -126,7 +134,7 @@
   .yt-logo { font-size: 0; gap: 0; }
   .body { padding: 4px 4px 12px; }
   .yt-player { margin: 0 -4px; width: calc(100% + 8px); border-radius: 0; }
-  .ctl-row { flex-wrap: wrap; justify-content: center; }
+  .ob { width: 38px; height: 38px; font-size: 19px; } .grp { height: 38px; } .ob.speed, .vol-grp { display: none; } .time { padding: 0 10px; font-size: 0.78rem; }
   .wi-text h3 { font-size: 1.05rem; }
   .grid { grid-template-columns: 1fr; gap: 24px; }
   .next { grid-template-columns: 1fr; }
