@@ -4,6 +4,7 @@ import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
 import { ADDRESS_KEY, BRIDGE_PORT, DEFAULT_ADDRESS, savedAddress } from './bridge-config';
 import { AuronUiService } from './auron-ui.service';
 import { SCREENS } from './auron-scenes';
+import { AuthService } from './auth.service';
 
 interface SensorReading {
   type?: string;
@@ -26,17 +27,42 @@ export class HomePage implements OnInit, OnDestroy {
   menuOpen = false;
   computerAddress = DEFAULT_ADDRESS;
   connected = false;
+  /** Arduino já mandou dados alguma vez neste aparelho. Sem isso, nada de Arduino aparece na tela. */
+  arduinoLinked = (() => { try { return localStorage.getItem('lucky.arduinoLinked') === '1'; } catch { return false; } })();
   statusMessage = 'Desconectado';
   distance: number | null = null;
   lastUpdate: Date | null = null;
   private polling?: Subscription;
   private readonly ui = inject(AuronUiService);
   private uiSubscription?: Subscription;
+  private authSubscription?: Subscription;
+  readonly auth = inject(AuthService);
+  /** Telas que o morador pode abrir (o resto é só do administrador). */
+  private static readonly RESIDENT_TABS: HomeTab[] = ['inicio', 'system', 'automacao', 'sobre'];
+
+  can(tab: HomeTab): boolean {
+    return this.auth.isAdmin || HomePage.RESIDENT_TABS.includes(tab);
+  }
+
+  get roleLabel(): string {
+    return this.auth.user?.role === 'admin' ? 'Administrador' : 'Morador';
+  }
+
+  async logout(): Promise<void> {
+    this.menuOpen = false;
+    await this.auth.logout();
+  }
   /** Telas visitadas, para o "voltar" do controle remoto. */
   private history: HomeTab[] = [];
   private static readonly TABS: HomeTab[] = ['inicio', 'cameras', 'automacao', 'lcd', 'rfid', 'esp', 'sensor', 'servo', 'temperatura', 'sompc', 'chuva', 'system', 'painel', 'aprendizado', 'sobre'];
 
   ngOnInit(): void {
+    // Sem login não aparece nada: confere se esta aba ainda tem sessão válida.
+    void this.auth.restore().then(() => this.changeDetector.detectChanges());
+    this.authSubscription = this.auth.user$.subscribe((user) => {
+      if (!user) { this.tab = 'inicio'; this.detail = null; this.history = []; this.menuOpen = false; }
+      this.changeDetector.detectChanges();
+    });
     this.computerAddress = savedAddress();
     this.toggleConnection();
     // Controle remoto: o LUCKY (voz/cena) troca de tela ou volta.
@@ -68,6 +94,7 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   setTab(tab: HomeTab): void {
+    if (!this.can(tab)) return; // morador não abre telas do administrador
     if (HomePage.DETAIL_TABS.includes(tab)) {
       this.detail = tab;
       this.ui.currentScreen = tab;
@@ -149,6 +176,10 @@ export class HomePage implements OnInit, OnDestroy {
         }
         this.failures = 0;
         this.connected = true;
+        if (!this.arduinoLinked && reading.status !== 'waiting') {
+          this.arduinoLinked = true;
+          try { localStorage.setItem('lucky.arduinoLinked', '1'); } catch { /* sem armazenamento */ }
+        }
 
         if (reading.status === 'waiting') {
           this.distance = null;
@@ -182,5 +213,6 @@ export class HomePage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.polling?.unsubscribe();
     this.uiSubscription?.unsubscribe();
+    this.authSubscription?.unsubscribe();
   }
 }

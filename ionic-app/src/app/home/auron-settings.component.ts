@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, O
 import { Subscription, firstValueFrom } from 'rxjs';
 import { AuronUiService } from './auron-ui.service';
 import { savedAddress } from './bridge-config';
+import { AuthService, LuckyUser, Role, withToken } from './auth.service';
 
 interface Client { ip: string; thisPc: boolean; kind: string; system: string; browser: string; model: string; lastAt: number; active: boolean }
 interface SystemInfo {
@@ -47,7 +48,81 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
   @Output() readonly toggleArduino = new EventEmitter<void>();
 
   /** Aba aberta. */
-  tab: 'geral' | 'rede' | 'voz' | 'servicos' = 'geral';
+  tab: 'geral' | 'rede' | 'voz' | 'servicos' | 'contas' = 'geral';
+
+  // ---------- Contas ----------
+  readonly auth = inject(AuthService);
+  accounts: LuckyUser[] = [];
+  accountForm: { id?: string; name: string; login: string; role: Role; password: string } | null = null;
+  accountError = '';
+  accountBusy = false;
+  passwordForm = { current: '', next: '', confirm: '' };
+  passwordError = '';
+
+  openAccounts(): void {
+    this.tab = 'contas';
+    if (this.auth.isAdmin) void this.loadAccounts();
+  }
+
+  async loadAccounts(): Promise<void> {
+    try {
+      this.accounts = (await this.auth.users()).users;
+    } catch (error) {
+      this.accountError = (error as Error).message;
+    }
+    this.changeDetector.detectChanges();
+  }
+
+  editAccount(user?: LuckyUser): void {
+    this.accountError = '';
+    this.accountForm = user
+      ? { id: user.id, name: user.name, login: user.login, role: user.role, password: '' }
+      : { name: '', login: '', role: 'morador', password: '' };
+  }
+
+  async saveAccount(): Promise<void> {
+    const form = this.accountForm;
+    if (!form || this.accountBusy) return;
+    this.accountBusy = true;
+    this.accountError = '';
+    try {
+      await this.auth.saveUser({ id: form.id, name: form.name, login: form.login, role: form.role, password: form.password || undefined });
+      this.say(form.id ? 'Conta atualizada.' : 'Conta criada.');
+      this.accountForm = null;
+      await this.loadAccounts();
+    } catch (error) {
+      this.accountError = (error as Error).message;
+    } finally {
+      this.accountBusy = false;
+      this.changeDetector.detectChanges();
+    }
+  }
+
+  async removeAccount(user: LuckyUser): Promise<void> {
+    if (!confirm(`Apagar a conta de ${user.name}? Essa pessoa não conseguirá mais entrar.`)) return;
+    try {
+      await this.auth.removeUser(user.id);
+      this.say('Conta apagada.');
+      await this.loadAccounts();
+    } catch (error) {
+      this.accountError = (error as Error).message;
+      this.changeDetector.detectChanges();
+    }
+  }
+
+  async changeMyPassword(): Promise<void> {
+    this.passwordError = '';
+    const f = this.passwordForm;
+    if (f.next !== f.confirm) { this.passwordError = 'A confirmação não é igual à nova senha.'; return; }
+    try {
+      await this.auth.changePassword(f.current, f.next);
+      this.passwordForm = { current: '', next: '', confirm: '' };
+      this.say('Senha trocada.');
+    } catch (error) {
+      this.passwordError = (error as Error).message;
+    }
+    this.changeDetector.detectChanges();
+  }
   testPhrase = 'Olá! Eu sou o LUCKY. A luz da sala está ligada e o Smart Life está online.';
 
   info: SystemInfo | null = null;
@@ -221,7 +296,7 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
   listen(text: string): void {
     if (!text.trim()) return;
     this.audio?.pause();
-    this.audio = new Audio(`${this.bridge}/tts?${new URLSearchParams({ text })}`);
+    this.audio = new Audio(withToken(`${this.bridge}/tts?${new URLSearchParams({ text })}`));
     void this.audio.play().catch(() => this.say('Clique na página e tente de novo (o navegador bloqueou o som).'));
   }
 

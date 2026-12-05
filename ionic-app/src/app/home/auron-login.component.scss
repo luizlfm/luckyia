@@ -1,0 +1,75 @@
+:host { --cyan: #22d3ee; --blue: #3b82f6; --line: rgba(34, 211, 238, 0.22); --muted: #8fa6bd; display: block; height: 100%; }
+
+.login-page { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 24px; overflow: hidden auto; box-sizing: border-box; background: radial-gradient(ellipse at 20% 10%, rgba(0, 92, 176, 0.25), transparent 50%), radial-gradient(ellipse at 90% 100%, rgba(34, 211, 238, 0.12), transparent 45%), #020a15; color: #e6f1fb; font-family: 'DM Sans', sans-serif; }
+.glow { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.45; pointer-events: none; }
+.g1 { top: -120px; left: -80px; width: 380px; height: 380px; background: rgba(34, 211, 238, 0.25); }
+.g2 { right: -120px; bottom: -140px; width: 420px; height: 420px; background: rgba(59, 130, 246, 0.22); }
+
+.login-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); width: min(100%, 980px); overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(160deg, rgba(12, 27, 44, 0.92), rgba(6, 14, 24, 0.96)); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(34, 211, 238, 0.05) inset; backdrop-filter: blur(8px); }
+
+.brand { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 44px; border-right: 1px solid var(--line); background: radial-gradient(circle at 30% 30%, rgba(34, 211, 238, 0.14), transparent 60%); }
+.brand img { width: min(360px, 100%); filter: drop-shadow(0 0 24px rgba(34, 211, 238, 0.35)); }
+.eyebrow { margin: 6px 0 0; color: var(--cyan); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em; }
+.brand h2 { margin: 0; font: 700 1.5rem/1.25 'Space Grotesk', sans-serif; }
+.brand ul { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.brand li { display: flex; align-items: center; gap: 10px; color: #c7d6e6; font-size: 0.9rem; }
+.brand li ion-icon { display: grid; place-items: center; width: 18px; height: 18px; padding: 7px; border-radius: 10px; background: rgba(34, 211, 238, 0.1); color: var(--cyan); }
+
+.form { display: flex; flex-direction: column; gap: 16px; padding: 44px 40px 28px; }
+.mobile-logo { display: none; }
+.form-head { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.lock { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border: 1.5px solid var(--cyan); border-radius: 14px; background: rgba(34, 211, 238, 0.1); color: var(--cyan); font-size: 22px; box-shadow: 0 0 18px rgba(34, 211, 238, 0.25); }
+.form-head h1 { margin: 0; font: 700 1.6rem 'Space Grotesk', sans-serif; }
+.form-head p { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+
+.field { display: grid; gap: 7px; }
+.field > span:first-child { color: #c7d6e6; font-size: 0.8rem; font-weight: 600; }
+.input { position: relative; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 12px 0 14px; border: 1px solid rgba(80, 170, 255, 0.25); border-radius: 12px; background: #061019; transition: border-color 0.15s, box-shadow 0.15s; }
+.input:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15); }
+.input > ion-icon { flex: none; color: var(--muted); font-size: 18px; }
+.input input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: 0.98rem 'DM Sans', sans-serif; }
+.input input::placeholder { color: #5f7186; }
+.eye { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 19px; cursor: pointer; }
+.eye:hover { background: rgba(34, 211, 238, 0.08); color: #fff; }
+
+.error { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 10px; background: rgba(248, 113, 113, 0.08); color: #fca5a5; font-size: 0.86rem; line-height: 1.4; }
+.error ion-icon { flex: none; margin-top: 1px; font-size: 17px; }
+
+.submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; margin-top: 4px; border: 0; border-radius: 12px; background: linear-gradient(135deg, var(--cyan), var(--blue)); color: #fff; font: 700 1rem 'DM Sans', sans-serif; cursor: pointer; box-shadow: 0 10px 28px rgba(34, 211, 238, 0.28); transition: filter 0.15s, transform 0.15s; }
+.submit:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.submit:disabled { opacity: 0.7; cursor: default; }
+.submit ion-icon { font-size: 18px; }
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.note { display: flex; gap: 8px; margin: 4px 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+.note ion-icon { flex: none; margin-top: 2px; color: #34d399; }
+footer { margin-top: auto; padding-top: 10px; color: #5f7186; font-size: 0.72rem; text-align: center; }
+
+/* Tablet em pé e celular: só o formulário, com o logo em cima */
+@media (max-width: 860px) {
+  .login-card { grid-template-columns: 1fr; width: min(100%, 460px); }
+  .brand { display: none; }
+  .mobile-logo { display: block; align-self: center; width: min(260px, 70%); margin-bottom: 4px; filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.35)); }
+}
+@media (max-width: 520px) {
+  .login-page { place-items: stretch; padding: 0; }
+  .login-card { width: 100%; min-height: 100dvh; border: 0; border-radius: 0; }
+  .form { justify-content: center; padding: 28px 22px calc(18px + env(safe-area-inset-bottom)); }
+  .form-head h1 { font-size: 1.4rem; }
+}
+/* Celular deitado: logo ao lado, sem rolagem desnecessária */
+@media (orientation: landscape) and (max-height: 520px) {
+  .login-page { place-items: center; padding: 10px; }
+  .login-card { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); width: min(100%, 820px); min-height: 0; border: 1px solid var(--line); border-radius: 18px; }
+  .brand { display: flex; padding: 20px; }
+  .brand h2, .brand ul { display: none; }
+  .mobile-logo { display: none; }
+  .form { gap: 10px; padding: 18px 22px 12px; }
+  .form-head { margin: 0; }
+  .lock { width: 38px; height: 38px; font-size: 18px; }
+  .input { height: 42px; }
+  .submit { height: 44px; }
+  .note, footer { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

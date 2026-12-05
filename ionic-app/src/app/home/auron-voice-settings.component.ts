@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { withToken } from './auth.service';
 
 type NumericKey = 'pitch' | 'speed' | 'volume' | 'robot' | 'metal' | 'crush' | 'echo' | 'radio' | 'bass' | 'treble';
 
@@ -197,7 +198,7 @@ export class AuronVoiceSettingsComponent implements OnInit, OnDestroy {
     this.error = '';
     this.changeDetector.detectChanges();
     const params = new URLSearchParams({ text: this.previewText.slice(0, 300), fx: JSON.stringify(this.draft) });
-    const audio = new Audio(`${this.bridgeUrl}/tts?${params}`);
+    const audio = new Audio(withToken(`${this.bridgeUrl}/tts?${params}`));
     this.audio = audio;
     audio.onended = audio.onpause = () => { this.previewing = false; this.changeDetector.detectChanges(); };
     audio.onerror = () => { this.previewing = false; this.error = 'Não consegui gerar a prévia na ponte.'; this.changeDetector.detectChanges(); };

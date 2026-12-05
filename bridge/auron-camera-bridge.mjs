@@ -11,6 +11,7 @@ import { createTts } from './auron-tts.mjs';
 import { createKnowledge } from './auron-knowledge.mjs';
 import { createLlm } from './auron-llm.mjs';
 import { createSystem } from './auron-system.mjs';
+import { createAuth } from './auron-auth.mjs';
 import { WebSocketServer } from 'ws';
 import { ipForMac, scanNetwork, seenRecently, tcpOpen } from './auron-network.mjs';
 import { createTuya } from './auron-tuya.mjs';
@@ -311,7 +312,7 @@ function setCors(request, response) {
   if (origin && isAllowedOrigin(origin)) response.setHeader('Access-Control-Allow-Origin', origin);
   response.setHeader('Vary', 'Origin');
   response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   response.setHeader('Access-Control-Allow-Private-Network', 'true');
   response.setHeader('Access-Control-Expose-Headers', 'X-Codec, X-Stream-Key');
 }
@@ -349,6 +350,7 @@ const MAX_HD_STREAMS = 4;
 const tts = createTts({ ffmpeg, dataDir: configDir });
 const knowledge = createKnowledge({ dataDir: configDir });
 const llm = createLlm({ dataDir: configDir, knowledge });
+const auth = createAuth({ dataDir: configDir });
 void llm.warm(); // deixa a IA local pronta (se o Ollama estiver instalado)
 
 // Configurações: estado de cada serviço (para a tela mostrar o que está ligado/desligado).
@@ -520,6 +522,9 @@ function restartAll() {
   }
 }
 
+/** Rotas que só o administrador pode chamar (mudam a configuração do sistema). */
+const ADMIN_ONLY = ['/configure', '/disconnect', '/tuya/config', '/tuya/disconnect', '/tuya/forget', '/tuya/restore', '/tuya/settings', '/llm/settings', '/tts/settings', '/tts/pronunciations', '/vision', '/vision/reset', '/layout'];
+
 async function handle(request, response) {
   setCors(request, response);
   if (request.method === 'OPTIONS') {
@@ -530,6 +535,56 @@ async function handle(request, response) {
 
   const url = new URL(request.url, `http://${request.headers.host}`);
   system.seen(request);
+
+  // ---------- Contas (login) ----------
+  if (url.pathname.startsWith('/auth/')) {
+    const me = auth.userFrom(request);
+    const fail = (status, error) => sendJson(response, status, { ok: false, error });
+    try {
+      if (request.method === 'GET' && url.pathname === '/auth/me') { me ? sendJson(response, 200, { ok: true, user: me }) : fail(401, 'Entre novamente.'); return; }
+      if (request.method === 'POST' && url.pathname === '/auth/login') {
+        const body = await readJsonBody(request);
+        const result = auth.login(body.login, body.password);
+        sendJson(response, result.ok ? 200 : 401, result);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/auth/logout') { sendJson(response, 200, auth.logout(request)); return; }
+      if (!me) { fail(401, 'Entre novamente.'); return; }
+      if (request.method === 'POST' && url.pathname === '/auth/password') {
+        const body = await readJsonBody(request);
+        sendJson(response, 200, { ok: true, user: auth.changePassword(me.id, body.current, body.next) });
+        return;
+      }
+      if (me.role !== 'admin') { fail(403, 'Só o administrador pode fazer isso.'); return; }
+      if (request.method === 'GET' && url.pathname === '/auth/users') { sendJson(response, 200, { ok: true, users: auth.list() }); return; }
+      if (request.method === 'POST' && url.pathname === '/auth/users') {
+        const body = await readJsonBody(request);
+        sendJson(response, 200, { ok: true, user: auth.upsert(body) });
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/auth/users/remove') {
+        const body = await readJsonBody(request);
+        sendJson(response, 200, auth.remove(body.id, me.id));
+        return;
+      }
+      fail(404, 'Rota não encontrada.');
+    } catch (error) {
+      fail(400, error instanceof Error ? error.message : 'Não foi possível concluir.');
+    }
+    return;
+  }
+
+  // Sem login não se vê nada: câmeras, voz, IA, dispositivos... (token no cabeçalho ou ?t= para vídeo/áudio)
+  const user = auth.userFrom(request, url);
+  if (!user && url.pathname !== '/health') {
+    sendJson(response, 401, { ok: false, error: 'Entre no LUCKY para continuar.' });
+    return;
+  }
+  // Morador usa a casa, mas não muda configurações do sistema
+  if (user && user.role !== 'admin' && request.method === 'POST' && ADMIN_ONLY.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'))) {
+    sendJson(response, 403, { ok: false, error: 'Só o administrador pode mudar isso.' });
+    return;
+  }
   if (request.method === 'GET' && url.pathname === '/system/info') {
     sendJson(response, 200, { ...(await system.info(url.searchParams.has('force'))), clients: system.clients() });
     return;
@@ -1008,7 +1063,12 @@ async function handle(request, response) {
     }
     const file = playlistMatch ? state.playlist : path.join(state.directory, segmentMatch[3]);
     if (!existsSync(file) || !statSync(file).isFile()) { sendJson(response, 503, { error: state.error || 'Aguardando stream do DVR' }); return; }
-    const content = readFileSync(file);
+    let content = readFileSync(file);
+    // iPhone (HLS): os pedaços do vídeo também precisam do login → repassa o ?t= da playlist para cada pedaço
+    const token = url.searchParams.get('t');
+    if (playlistMatch && token) {
+      content = Buffer.from(content.toString('utf8').replace(/^(?!#)(\S+)$/gm, (line) => `${line}${line.includes('?') ? '&' : '?'}t=${encodeURIComponent(token)}`));
+    }
     response.writeHead(200, {
       'Content-Type': playlistMatch ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
       'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -1042,6 +1102,11 @@ server.on('upgrade', (request, socket, head) => {
   const match = url.pathname.match(/^\/live\/(\d+)\/(sd|hd)$/);
   const origin = request.headers.origin;
   const channel = match ? Number(match[1]) : 0;
+  if (!auth.userFrom(request, url)) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
   if (!match || (origin && !isAllowedOrigin(origin)) || !isValidChannel(channel)) {
     socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     socket.destroy();

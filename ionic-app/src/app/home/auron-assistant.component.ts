@@ -12,6 +12,7 @@ import { AuronUiService, UiCommand } from './auron-ui.service';
 import { BRIDGE_PORT, savedAddress } from './bridge-config';
 import { ClimateEvent, validClimateReading } from './climate-reading';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
+import { withToken } from './auth.service';
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'speaking' | 'alert';
 
@@ -163,6 +164,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   @Output() readonly navigate = new EventEmitter<'cameras' | 'inicio'>();
   /** Fora da tela Início: barra compacta no topo, que continua ouvindo, falando e conversando. */
   @Input() compact = false;
+  /** Sem Arduino vinculado: esconde os sensores que só ele fornece (chuva, distância, porta). */
+  @Input() arduinoLinked = true;
   miniOpen = false;
   miniHover = false;
   private readonly hostElement: ElementRef<HTMLElement> = inject(ElementRef);
@@ -2080,7 +2083,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.sayWithBrowser(spoken);
       return;
     }
-    const audio = new Audio(`${this.cameraUrl}/tts?${new URLSearchParams({ text: spoken })}`);
+    const audio = new Audio(withToken(`${this.cameraUrl}/tts?${new URLSearchParams({ text: spoken })}`));
     audio.crossOrigin = 'anonymous';
     this.player = audio;
     audio.onplay = () => this.zone.run(() => { this.mood = 'speaking'; this.followMouth(audio); this.changeDetector.detectChanges(); });

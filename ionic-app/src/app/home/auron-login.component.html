@@ -1,0 +1,52 @@
+<div class="login-page">
+  <div class="glow g1" aria-hidden="true"></div>
+  <div class="glow g2" aria-hidden="true"></div>
+
+  <section class="login-card">
+    <aside class="brand">
+      <img src="assets/logo1.png" alt="LUCKY · Inteligência sem limites" />
+      <p class="eyebrow">CENTRAL LUCKY</p>
+      <h2>Sua casa inteligente, só para quem é da casa.</h2>
+      <ul>
+        <li><ion-icon name="videocam-outline" aria-hidden="true"></ion-icon>Câmeras ao vivo e alertas</li>
+        <li><ion-icon name="home-outline" aria-hidden="true"></ion-icon>Luzes, tomadas e cenas</li>
+        <li><ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>Assistente de voz com IA</li>
+      </ul>
+    </aside>
+
+    <form class="form" (ngSubmit)="submit()" autocomplete="on">
+      <img class="mobile-logo" src="assets/logo1.png" alt="LUCKY" />
+      <div class="form-head">
+        <span class="lock"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
+        <div>
+          <h1>Entrar</h1>
+          <p>Use sua conta do LUCKY para continuar.</p>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>E-mail ou usuário</span>
+        <span class="input"><ion-icon name="person-outline" aria-hidden="true"></ion-icon>
+          <input name="login" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" [(ngModel)]="login" placeholder="seu@email.com" [disabled]="busy" required />
+        </span>
+      </label>
+
+      <label class="field">
+        <span>Senha</span>
+        <span class="input"><ion-icon name="key-outline" aria-hidden="true"></ion-icon>
+          <input name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" [(ngModel)]="password" placeholder="Sua senha" [disabled]="busy" required />
+          <button type="button" class="eye" [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword"><ion-icon [name]="showPassword ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon></button>
+        </span>
+      </label>
+
+      @if (error) { <p class="error" role="alert"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</p> }
+
+      <button type="submit" class="submit" [disabled]="busy">
+        @if (busy) { <span class="spinner" aria-hidden="true"></span>Entrando… } @else { Entrar<ion-icon name="arrow-forward" aria-hidden="true"></ion-icon> }
+      </button>
+
+      <p class="note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>As contas ficam guardadas só no computador da casa. Esqueceu a senha? Peça ao administrador.</p>
+      <footer>© {{ year }} LUCKY · Inteligência sem limites</footer>
+    </form>
+  </section>
+</div>

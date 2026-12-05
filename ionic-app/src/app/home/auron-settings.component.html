@@ -22,18 +22,76 @@
     <option value="rede">Rede e aparelhos ({{ clients.length }})</option>
     <option value="voz">Voz e pronúncia ({{ sayList.length }})</option>
     <option value="servicos">Serviços ({{ okCount }}/{{ summary.length }})</option>
+    <option value="contas">Contas</option>
   </select></label>
   <nav class="tabs" role="tablist" aria-label="Seções">
     <button type="button" role="tab" [class.selected]="tab === 'geral'" (click)="tab = 'geral'"><ion-icon name="toggle-outline" aria-hidden="true"></ion-icon>Geral</button>
     <button type="button" role="tab" [class.selected]="tab === 'rede'" (click)="tab = 'rede'"><ion-icon name="wifi-outline" aria-hidden="true"></ion-icon>Rede e aparelhos<span>{{ clients.length }}</span></button>
     <button type="button" role="tab" [class.selected]="tab === 'voz'" (click)="tab = 'voz'"><ion-icon name="mic-outline" aria-hidden="true"></ion-icon>Voz e pronúncia<span>{{ sayList.length }}</span></button>
     <button type="button" role="tab" [class.selected]="tab === 'servicos'" (click)="tab = 'servicos'"><ion-icon name="pulse-outline" aria-hidden="true"></ion-icon>Serviços<span>{{ okCount }}/{{ summary.length }}</span></button>
+    <button type="button" role="tab" [class.selected]="tab === 'contas'" (click)="openAccounts()"><ion-icon name="people-outline" aria-hidden="true"></ion-icon>Contas</button>
   </nav>
 
   @if (error) { <p class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</p> }
 
   <div class="body">
     @switch (tab) {
+      @case ('contas') {
+        <div class="accounts">
+          <section class="card">
+            <h2><ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>Minha conta</h2>
+            <p class="acc-me"><strong>{{ auth.user?.name }}</strong> · {{ auth.user?.login }} · {{ auth.user?.role === 'admin' ? 'Administrador' : 'Morador' }}</p>
+            <form class="acc-form" (ngSubmit)="changeMyPassword()" autocomplete="off">
+              <label>Senha atual<input name="cur" type="password" autocomplete="current-password" [(ngModel)]="passwordForm.current" required /></label>
+              <label>Nova senha<input name="next" type="password" autocomplete="new-password" [(ngModel)]="passwordForm.next" minlength="6" required /></label>
+              <label>Confirmar nova senha<input name="conf" type="password" autocomplete="new-password" [(ngModel)]="passwordForm.confirm" required /></label>
+              @if (passwordError) { <p class="acc-error">{{ passwordError }}</p> }
+              <button type="submit" class="acc-primary" [disabled]="!passwordForm.current || !passwordForm.next"><ion-icon name="key-outline" aria-hidden="true"></ion-icon>Trocar minha senha</button>
+            </form>
+          </section>
+
+          @if (auth.isAdmin) {
+            <section class="card">
+              <div class="acc-head">
+                <h2><ion-icon name="people-outline" aria-hidden="true"></ion-icon>Quem pode entrar</h2>
+                <button type="button" class="acc-primary" (click)="editAccount()"><ion-icon name="person-add-outline" aria-hidden="true"></ion-icon>Nova conta</button>
+              </div>
+              <p class="acc-hint">Administrador vê tudo. Morador usa Início, Dispositivos e Automação (sem câmeras, LUCKY IA e configurações).</p>
+              @if (accountError && !accountForm) { <p class="acc-error">{{ accountError }}</p> }
+              <ul class="acc-list">
+                @for (user of accounts; track user.id) {
+                  <li>
+                    <span class="acc-avatar" [attr.data-role]="user.role">{{ (user.name || user.login).charAt(0).toUpperCase() }}</span>
+                    <span class="acc-info"><strong>{{ user.name }}@if (user.id === auth.user?.id) { <em>você</em> }</strong><small>{{ user.login }}</small></span>
+                    <span class="acc-role" [attr.data-role]="user.role">{{ user.role === 'admin' ? 'Administrador' : 'Morador' }}</span>
+                    <button type="button" class="acc-icon" title="Editar" [attr.aria-label]="'Editar ' + user.name" (click)="editAccount(user)"><ion-icon name="create-outline" aria-hidden="true"></ion-icon></button>
+                    <button type="button" class="acc-icon danger" title="Apagar" [attr.aria-label]="'Apagar ' + user.name" [disabled]="user.id === auth.user?.id" (click)="removeAccount(user)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon></button>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+
+        @if (accountForm; as form) {
+          <div class="acc-scrim" (click)="accountForm = null">
+            <form class="acc-modal" (click)="$event.stopPropagation()" (ngSubmit)="saveAccount()" autocomplete="off">
+              <h3>{{ form.id ? 'Editar conta' : 'Nova conta' }}</h3>
+              <label>Nome<input name="name" type="text" [(ngModel)]="form.name" placeholder="Ex.: Maria" /></label>
+              <label>Login (e-mail ou usuário)<input name="login" type="text" autocapitalize="off" [(ngModel)]="form.login" required /></label>
+              <label>Perfil
+                <select name="role" [(ngModel)]="form.role"><option value="morador">Morador</option><option value="admin">Administrador</option></select>
+              </label>
+              <label>{{ form.id ? 'Nova senha (deixe vazio para manter)' : 'Senha (mín. 6 caracteres)' }}<input name="pass" type="password" autocomplete="new-password" [(ngModel)]="form.password" [required]="!form.id" /></label>
+              @if (accountError) { <p class="acc-error">{{ accountError }}</p> }
+              <div class="acc-actions">
+                <button type="button" class="acc-ghost" (click)="accountForm = null">Cancelar</button>
+                <button type="submit" class="acc-primary" [disabled]="accountBusy">{{ accountBusy ? 'Salvando…' : 'Salvar' }}</button>
+              </div>
+            </form>
+          </div>
+        }
+      }
       <!-- ===================== GERAL ===================== -->
       @case ('geral') {
         <div class="groups">

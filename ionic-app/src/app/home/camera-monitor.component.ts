@@ -6,6 +6,7 @@ import { AuronUiService, UiCommand } from './auron-ui.service';
 import { savedAddress } from './bridge-config';
 import { LivePlayer } from './live-player';
 import { CameraRecord, MAX_CHANNELS_PER_SITE, SiteInfo, defaultCamera } from './camera-data';
+import { withToken } from './auth.service';
 
 type CameraFilter = 'all' | 'online' | 'offline';
 type StreamQuality = 'sd' | 'hd';
@@ -936,8 +937,8 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
 
   /** Ao vivo de baixa latência quando o navegador suporta MSE; senão, HLS. */
   streamUrl(camera: CameraRecord, quality: StreamQuality): string {
-    if (LivePlayer.supported()) return `ws://${savedAddress()}:${this.bridgePort}/live/${camera.channel}/${quality}`;
-    return `${this.bridgeUrl}/hls/${camera.channel}/${quality}/index.m3u8`;
+    if (LivePlayer.supported()) return withToken(`ws://${savedAddress()}:${this.bridgePort}/live/${camera.channel}/${quality}`);
+    return withToken(`${this.bridgeUrl}/hls/${camera.channel}/${quality}/index.m3u8`);
   }
 
   // ---------- Locais (casas) ----------

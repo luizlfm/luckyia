@@ -457,3 +457,6 @@
   .dock-toggle, .voice-select { padding: 9px; }
 }
 }
+
+/* Sem Arduino: só 3 sensores, ocupando a linha toda */
+@media (min-width: 761px) { .senses.few { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }

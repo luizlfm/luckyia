@@ -45,7 +45,7 @@
     </div>
   } @else {
   <!-- Sentidos do LUCKY: o que ele está percebendo agora -->
-  <div class="senses" aria-label="Sentidos do LUCKY">
+  <div class="senses" [class.few]="!arduinoLinked" aria-label="Sentidos do LUCKY">
     <button type="button" class="sense" data-tone="temp" (click)="send('Qual a temperatura?')">
       <ion-icon name="thermometer-outline" aria-hidden="true"></ion-icon>
       <span class="sense-body">
@@ -62,6 +62,7 @@
         <span class="meter"><i [style.width.%]="humidity ?? 0"></i></span>
       </span>
     </button>
+    @if (arduinoLinked) {
     <button type="button" class="sense" data-tone="rain" [class.alert]="rain === 'wet'" (click)="send('Está chovendo?')">
       <ion-icon [name]="rain === 'wet' ? 'rainy' : 'sunny-outline'" aria-hidden="true"></ion-icon>
       <span class="sense-body">
@@ -70,6 +71,8 @@
         <span class="sense-foot">{{ rain === 'wet' ? 'Sensor molhado' : 'Sensor de chuva' }}</span>
       </span>
     </button>
+    }
+    @if (arduinoLinked) {
     <button type="button" class="sense" data-tone="dist" [class.alert]="distance !== null && distance < 15" (click)="send('Qual a distância?')">
       <ion-icon name="radio-outline" aria-hidden="true"></ion-icon>
       <span class="sense-body">
@@ -78,6 +81,7 @@
         <span class="meter"><i [style.width.%]="distance === null ? 0 : 100 - (distance > 100 ? 100 : distance)"></i></span>
       </span>
     </button>
+    }
     <button type="button" class="sense" data-tone="cam" [class.alert]="movingNow > 0" (click)="send('Tem alguém nas câmeras agora?')">
       <ion-icon name="videocam-outline" aria-hidden="true"></ion-icon>
       <span class="sense-body">
@@ -86,6 +90,7 @@
         <span class="sense-foot">{{ camerasOnline }} online · {{ peopleToday }} pessoas hoje</span>
       </span>
     </button>
+    @if (arduinoLinked) {
     <button type="button" class="sense" data-tone="door" [class.alert]="door === 'open'" (click)="send('A porta está aberta?')">
       <ion-icon [name]="door === 'open' ? 'lock-open-outline' : 'lock-closed-outline'" aria-hidden="true"></ion-icon>
       <span class="sense-body">
@@ -94,6 +99,7 @@
         <span class="sense-foot"><i class="dot" [class.on]="arduinoOnline"></i>{{ arduinoOnline ? 'Arduino online' : 'Arduino offline' }}</span>
       </span>
     </button>
+    }
   </div>
 
   <div class="stage">
