@@ -2939,7 +2939,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     const audio = new Blob(this.recordChunks, { type });
     this.recordChunks = [];
     this.stopListening();
-    if (audio.size < 3000 || this.recordVoiceMs < 450) {
+    // esperando resposta (sim/não): fala curtinha vale
+    const answering = this.awaitingAnswer;
+    if (audio.size < 2000 || this.recordVoiceMs < (answering ? 120 : 450)) {
       this.bubble = 'Não ouvi nada. Toque no microfone e fale.';
       this.changeDetector.detectChanges();
       return;
@@ -2949,7 +2951,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.changeDetector.detectChanges();
     try {
       const token = sessionToken();
-      const response = await fetch(`${luckyBase()}/stt`, {
+      const response = await fetch(`${luckyBase()}/stt${answering ? '?short=1' : ''}`, {
         method: 'POST',
         headers: { 'Content-Type': type.split(';')[0], ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: audio,

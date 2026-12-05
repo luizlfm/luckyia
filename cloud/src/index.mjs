@@ -261,7 +261,10 @@ async function route(request, env, ctx) {
       if (/amara\.org|legendas? (pela|por)|obrigad[oa] por assistir|inscreva-se|se inscreva|deixe seu like|ative o sininho/i.test(text) || !/[a-zà-ú0-9]/i.test(text)) text = '';
       // frases curtinhas que ele "ouve" no silêncio ou num barulho
       const bare = text.toLowerCase().replace(/[^a-zà-ú ]/g, '').trim();
-      if (/^(obrigad[oa]|muito obrigad[oa]|tchau|tchau tchau|valeu|ok|okay|tá|ta|e aí|eai|oi|ah|é|hum|hmm|sim|não|nao|música|aplausos|risos|silêncio|thank you|thanks|bye|you)$/.test(bare)) text = '';
+      // short=1: o app está esperando resposta curta (sim/não/ok), então essas valem
+      if (url.searchParams.get('short') === '1') {
+        if (/^(obrigad[oa] por assistir|música|aplausos|risos|silêncio|thank you|you)$/.test(bare)) text = '';
+      } else if (/^(obrigad[oa]|muito obrigad[oa]|tchau|tchau tchau|valeu|ok|okay|tá|ta|e aí|eai|oi|ah|é|hum|hmm|sim|não|nao|música|aplausos|risos|silêncio|thank you|thanks|bye|you)$/.test(bare)) text = '';
       // todos os trechos com cara de "sem fala"
       const segments = Array.isArray(result?.segments) ? result.segments : [];
       if (segments.length && segments.every((s) => Number(s?.no_speech_prob) > 0.6)) text = '';
