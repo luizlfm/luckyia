@@ -471,6 +471,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       if (!this.speakReplies || !this.isVoiceOwner) this.listenForAnswer();
       this.changeDetector.detectChanges();
     })));
+    // Tela Configurações ligando/desligando a voz ou o "sempre ouvindo".
+    this.subscriptions.push(this.ui.voiceSet$.subscribe((set) => this.zone.run(() => {
+      if (set.speak !== undefined && set.speak !== this.speakReplies) this.toggleSpeak();
+      if (set.wake !== undefined && set.wake !== this.wakeMode) this.toggleWakeMode();
+      this.changeDetector.detectChanges();
+    })));
     this.subscriptions.push(this.scenesService.runRequests.subscribe((scene) => this.zone.run(() => this.runSceneButton(scene, true))));
     void this.scenesService.load();
     void this.autoStartWake();
@@ -2745,10 +2751,12 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       this.useBrowserVoice = stored.browser === true;
       this.wakeMode = stored.wake !== false;
     } catch { /* padrão */ }
+    this.ui.voiceState$.next({ speak: this.speakReplies, wake: this.wakeMode });
   }
 
   private savePrefs(): void {
     try { localStorage.setItem(VOICE_KEY, JSON.stringify({ speak: this.speakReplies, browser: this.useBrowserVoice, wake: this.wakeMode })); } catch { /* ignorado */ }
+    this.ui.voiceState$.next({ speak: this.speakReplies, wake: this.wakeMode });
   }
 
   private loadSensorMemory(): void {

@@ -1,0 +1,164 @@
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
+import { Subscription, firstValueFrom } from 'rxjs';
+import { AuronUiService } from './auron-ui.service';
+import { savedAddress } from './bridge-config';
+
+interface Client { ip: string; thisPc: boolean; kind: string; system: string; browser: string; model: string; lastAt: number; active: boolean }
+interface SystemInfo {
+  pc: { name: string; system: string; cpu: string; cores: number; memoryGb: number; freeGb: number; uptimeHours: number };
+  network: { type: 'wifi' | 'cabo' | 'desconhecido'; adapter: string; ip: string; gateway: string; name: string; signal: number | null; band: string; channel: string; radio: string; speed: string; wifiAvailable: boolean; wifiConnected: boolean; wifiName: string };
+  internet: { online: boolean; ms: number | null };
+  services: {
+    arduinoBridge: boolean; arduinoBoard: boolean;
+    dvr: { online: boolean; host: string; name: string; channels: number } | null;
+    smartLife: { configured: boolean; devices: number; scenes: number; autoSync: boolean; syncedAt?: number };
+    ai: { online: boolean; ready: boolean; model: string; enabled: boolean };
+    vision: { enabled: boolean; alerts: boolean } | null;
+    ffmpeg: boolean;
+  };
+  clients: Client[];
+}
+
+/** Mesma leitura do "user agent" da ponte: computador, celular ou tablet. */
+function describeAgent(ua: string): { kind: string; system: string; browser: string } {
+  const kind = /iPad|Tablet|SM-T/i.test(ua) ? 'tablet' : /Android|iPhone|Mobile/i.test(ua) ? 'celular' : /Windows|Macintosh|Linux|CrOS/i.test(ua) ? 'computador' : 'outro';
+  const system = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone/iPad' : /Macintosh/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : '';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return { kind, system, browser };
+}
+
+/** Tela Configurações: sistema, rede/Wi-Fi, aparelho conectado, módulos (liga/desliga) e serviços. */
+@Component({
+  selector: 'app-auron-settings',
+  templateUrl: 'auron-settings.component.html',
+  styleUrls: ['auron-settings.component.scss'],
+  standalone: false,
+})
+export class AuronSettingsComponent implements OnInit, OnDestroy {
+  private readonly http = inject(HttpClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly ui = inject(AuronUiService);
+
+  /** Conexão com a ponte do Arduino (vem da página principal). */
+  @Input() arduinoConnected = false;
+  @Input() arduinoStatus = '';
+  @Output() readonly toggleArduino = new EventEmitter<void>();
+
+  info: SystemInfo | null = null;
+  loading = true;
+  error = '';
+  toast = '';
+  busy = new Set<string>();
+  voice = { speak: true, wake: true };
+  prefs: { short?: boolean; quietNight?: boolean; greetTemp?: boolean; nickname?: string } = {};
+
+  readonly me = describeAgent(navigator.userAgent);
+  readonly local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
+  readonly screenSize = `${screen.width} × ${screen.height}`;
+
+  private subscription?: Subscription;
+  private timer?: ReturnType<typeof setInterval>;
+  private toastTimer?: ReturnType<typeof setTimeout>;
+
+  private get bridge(): string {
+    return `http://${savedAddress()}:8766`;
+  }
+
+  ngOnInit(): void {
+    this.subscription = this.ui.voiceState$.subscribe((state) => { this.voice = { ...state }; this.changeDetector.detectChanges(); });
+    void this.load();
+    this.timer = setInterval(() => void this.load(false, true), 20000);
+  }
+
+  ngOnDestroy(): void {
+    this.subscription?.unsubscribe();
+    clearInterval(this.timer);
+  }
+
+  async load(force = false, quiet = false): Promise<void> {
+    if (!quiet) { this.loading = true; this.changeDetector.detectChanges(); }
+    try {
+      const [info, learn] = await Promise.all([
+        firstValueFrom(this.http.get<SystemInfo>(`${this.bridge}/system/info${force ? '?force=1' : ''}`, { timeout: 15000 } as object)),
+        firstValueFrom(this.http.get<{ prefs?: AuronSettingsComponent['prefs'] }>(`${this.bridge}/learn`)).catch(() => ({ prefs: {} })),
+      ]);
+      this.info = info;
+      this.prefs = learn.prefs ?? {};
+      this.error = '';
+    } catch {
+      this.error = 'A central (ponte do PC) não respondeu. Confira se o LUCKY está ligado no computador.';
+    } finally {
+      this.loading = false;
+      this.changeDetector.detectChanges();
+    }
+  }
+
+  // ---------- Este aparelho / aparelhos conectados ----------
+  icon(kind: string): string {
+    return kind === 'celular' ? 'phone-portrait-outline' : kind === 'tablet' ? 'tablet-portrait-outline' : kind === 'computador' ? 'desktop-outline' : 'hardware-chip-outline';
+  }
+
+  label(client: { kind: string; system: string; browser: string; model?: string }): string {
+    const kind = client.kind === 'computador' ? 'Computador' : client.kind === 'celular' ? 'Celular' : client.kind === 'tablet' ? 'Tablet' : 'Aparelho';
+    return [kind, client.model || client.system].filter(Boolean).join(' · ');
+  }
+
+  ago(at: number): string {
+    const seconds = Math.round((Date.now() - at) / 1000);
+    return seconds < 30 ? 'agora' : seconds < 90 ? 'há 1 min' : `há ${Math.round(seconds / 60)} min`;
+  }
+
+  get signalBars(): number {
+    const signal = this.info?.network.signal ?? 0;
+    return signal >= 80 ? 4 : signal >= 60 ? 3 : signal >= 40 ? 2 : signal > 0 ? 1 : 0;
+  }
+
+  // ---------- Liga / desliga ----------
+  private say(text: string): void {
+    this.toast = text;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => { this.toast = ''; this.changeDetector.detectChanges(); }, 3500);
+    this.changeDetector.detectChanges();
+  }
+
+  private async run(key: string, task: () => Promise<unknown>, done: string): Promise<void> {
+    this.busy.add(key);
+    this.changeDetector.detectChanges();
+    try {
+      await task();
+      this.say(done);
+      await this.load(true, true);
+    } catch (error) {
+      this.say((error as { error?: { error?: string } })?.error?.error || 'Não consegui mudar agora.');
+    } finally {
+      this.busy.delete(key);
+      this.changeDetector.detectChanges();
+    }
+  }
+
+  setVoice(key: 'speak' | 'wake', value: boolean): void {
+    this.ui.voiceSet$.next({ [key]: value });
+    this.say(key === 'speak' ? (value ? 'Voz do LUCKY ligada.' : 'LUCKY só vai escrever.') : (value ? 'Sempre ouvindo “Lucky”.' : 'Só ouve quando você toca no microfone.'));
+  }
+
+  setPref(key: 'short' | 'quietNight' | 'greetTemp', value: boolean): void {
+    void this.run(key, () => firstValueFrom(this.http.post(`${this.bridge}/learn/pref`, { key, value })), 'Preferência salva.');
+  }
+
+  setAi(enabled: boolean): void {
+    void this.run('ai', () => firstValueFrom(this.http.post(`${this.bridge}/llm/settings`, { enabled })), enabled ? 'IA local ligada.' : 'IA local desligada.');
+  }
+
+  setVision(enabled: boolean): void {
+    void this.run('vision', () => firstValueFrom(this.http.post(`${this.bridge}/vision`, { enabled })), enabled ? 'Detecção nas câmeras ligada.' : 'Detecção nas câmeras desligada.');
+  }
+
+  setAlerts(enabled: boolean): void {
+    void this.run('alerts', () => firstValueFrom(this.http.post(`${this.bridge}/vision`, { alerts: { enabled } })), enabled ? 'Alertas das câmeras ligados.' : 'Alertas das câmeras desligados.');
+  }
+
+  setAutoSync(autoSync: boolean): void {
+    void this.run('sync', () => firstValueFrom(this.http.post(`${this.bridge}/tuya/settings`, { autoSync })), autoSync ? 'Sincronização automática ligada.' : 'Sincronização automática desligada.');
+  }
+}

@@ -20,6 +20,7 @@ import { AuronAutomationComponent } from './auron-automation.component';
 import { AuronDevicesComponent } from './auron-devices.component';
 import { AuronConfirmComponent } from './auron-confirm.component';
 import { AuronLearningComponent } from './auron-learning.component';
+import { AuronSettingsComponent } from './auron-settings.component';
 
 import { HomePageRoutingModule } from './home-routing.module';
 
@@ -31,6 +32,6 @@ import { HomePageRoutingModule } from './home-routing.module';
     IonicModule,
     HomePageRoutingModule
   ],
-  declarations: [HomePage, LcdWiringPanelComponent, HardwareTestsComponent, RfidTestComponent, EspTestComponent, ServoTestComponent, DashboardComponent, TemperatureComponent, PcAudioComponent, RainComponent, CameraMonitorComponent, AuronAssistantComponent, AuronRouteMapComponent, AuronVoiceSettingsComponent, AuronAutomationComponent, AuronDevicesComponent, AuronConfirmComponent, AuronLearningComponent]
+  declarations: [HomePage, LcdWiringPanelComponent, HardwareTestsComponent, RfidTestComponent, EspTestComponent, ServoTestComponent, DashboardComponent, TemperatureComponent, PcAudioComponent, RainComponent, CameraMonitorComponent, AuronAssistantComponent, AuronRouteMapComponent, AuronVoiceSettingsComponent, AuronAutomationComponent, AuronDevicesComponent, AuronConfirmComponent, AuronLearningComponent, AuronSettingsComponent]
 })
 export class HomePageModule {}

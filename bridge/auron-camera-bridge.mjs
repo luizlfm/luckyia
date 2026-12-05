@@ -10,6 +10,7 @@ import { createLiveHub } from './auron-live.mjs';
 import { createTts } from './auron-tts.mjs';
 import { createKnowledge } from './auron-knowledge.mjs';
 import { createLlm } from './auron-llm.mjs';
+import { createSystem } from './auron-system.mjs';
 import { WebSocketServer } from 'ws';
 import { ipForMac, scanNetwork, seenRecently, tcpOpen } from './auron-network.mjs';
 import { createTuya } from './auron-tuya.mjs';
@@ -350,6 +351,25 @@ const knowledge = createKnowledge({ dataDir: configDir });
 const llm = createLlm({ dataDir: configDir, knowledge });
 void llm.warm(); // deixa a IA local pronta (se o Ollama estiver instalado)
 
+// Configurações: estado de cada serviço (para a tela mostrar o que está ligado/desligado).
+const system = createSystem({
+  probes: async () => {
+    const arduino = await fetch('http://127.0.0.1:8765/reading', { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null);
+    const dvr = sites[0] ? await tcpOpen(sites[0].host, sites[0].rtspPort || 554, 1500).catch(() => false) : null;
+    const ai = await llm.status().catch(() => ({ online: false, ready: false }));
+    const tuyaInfo = tuya.status();
+    return {
+      arduinoBridge: arduino !== null,
+      arduinoBoard: arduino !== null && arduino.status !== 'waiting',
+      dvr: sites[0] ? { online: dvr === true, host: sites[0].host, name: sites[0].name, channels: sites[0].channelCount } : null,
+      smartLife: { configured: tuyaInfo.configured, devices: tuyaInfo.devices, scenes: tuyaInfo.scenes, autoSync: tuyaInfo.autoSync, syncedAt: tuyaInfo.syncedAt },
+      ai: { online: ai.online, ready: ai.ready, model: ai.model, enabled: ai.enabled },
+      vision: (() => { try { const v = vision.status(); return { enabled: !!v.enabled, alerts: !!v.alerts?.enabled }; } catch { return null; } })(),
+      ffmpeg: Boolean(ffmpeg),
+    };
+  },
+});
+
 const live = createLiveHub({
   ffmpeg,
   rtspUrl: (channel, quality) => buildRtspUrl(channel, quality),
@@ -509,6 +529,11 @@ async function handle(request, response) {
   }
 
   const url = new URL(request.url, `http://${request.headers.host}`);
+  system.seen(request);
+  if (request.method === 'GET' && url.pathname === '/system/info') {
+    sendJson(response, 200, { ...(await system.info(url.searchParams.has('force'))), clients: system.clients() });
+    return;
+  }
   if (request.method === 'GET' && url.pathname === '/health') {
     sendJson(response, 200, { service: 'auron-camera-bridge', ffmpeg: Boolean(ffmpeg), configured: sites.length > 0 });
     return;

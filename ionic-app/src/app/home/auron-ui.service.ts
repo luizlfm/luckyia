@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { VoiceForm } from './auron-voice-form';
 
 /**
@@ -29,6 +29,10 @@ export class AuronUiService {
   readonly camera$ = new Subject<UiCommand>();
   /** Navegação entre telas (tratada pela página principal). */
   readonly screen$ = new Subject<UiCommand>();
+  /** Voz do LUCKY (falar respostas / sempre ouvindo): estado atual e pedidos de mudança (tela Configurações). */
+  readonly voiceState$ = new BehaviorSubject<{ speak: boolean; wake: boolean }>({ speak: true, wake: true });
+  readonly voiceSet$ = new Subject<{ speak?: boolean; wake?: boolean }>();
+
   /** Frases que as telas pedem para o LUCKY falar (ex.: "Deseja excluir…?"). */
   readonly say$ = new Subject<string>();
 

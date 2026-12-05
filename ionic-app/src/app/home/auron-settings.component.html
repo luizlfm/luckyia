@@ -1,0 +1,132 @@
+<div class="settings">
+  <header class="settings-head">
+    <div>
+      <p class="eyebrow">CONFIGURAÇÕES</p>
+      <h1>Sistema LUCKY</h1>
+      <small>Ligue ou desligue recursos, veja a rede, a internet e os aparelhos conectados.</small>
+    </div>
+    <button type="button" class="ghost" (click)="load(true)" [disabled]="loading"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>{{ loading ? 'Atualizando…' : 'Atualizar' }}</button>
+  </header>
+
+  @if (error) { <p class="error"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ error }}</p> }
+
+  <div class="grid">
+    <!-- Este aparelho -->
+    <section class="card">
+      <h2><ion-icon [name]="icon(me.kind)" aria-hidden="true"></ion-icon>Este aparelho</h2>
+      <div class="device-hero">
+        <span class="device-icon"><ion-icon [name]="icon(me.kind)" aria-hidden="true"></ion-icon></span>
+        <div>
+          <strong>{{ label(me) }}</strong>
+          <small>{{ me.browser || 'Navegador' }} · tela {{ screenSize }}</small>
+        </div>
+      </div>
+      <ul class="rows">
+        <li><span>Ligado à central</span><b>{{ local ? 'Neste computador' : 'Pela rede (' + info?.network?.ip + ')' }}</b></li>
+        <li><span>Como acessa</span><b>{{ local ? 'localhost' : 'Wi-Fi / rede local' }}</b></li>
+      </ul>
+    </section>
+
+    <!-- Rede e internet -->
+    <section class="card">
+      <h2><ion-icon [name]="info?.network?.type === 'wifi' ? 'wifi-outline' : 'git-network-outline'" aria-hidden="true"></ion-icon>Rede e internet</h2>
+      @if (info) {
+        <div class="device-hero">
+          <span class="device-icon" [class.ok]="info.internet.online" [class.bad]="!info.internet.online"><ion-icon [name]="info.network.type === 'wifi' ? 'wifi' : 'swap-horizontal-outline'" aria-hidden="true"></ion-icon></span>
+          <div>
+            <strong>{{ info.network.type === 'wifi' ? 'Wi-Fi' : info.network.type === 'cabo' ? 'Cabo de rede' : 'Rede' }}{{ info.network.name ? ' · ' + info.network.name : '' }}</strong>
+            <small [class.ok-text]="info.internet.online" [class.bad-text]="!info.internet.online">{{ info.internet.online ? 'Internet funcionando · ' + info.internet.ms + ' ms' : 'Sem internet (a casa e as câmeras locais continuam funcionando)' }}</small>
+          </div>
+          @if (info.network.type === 'wifi') {
+            <span class="bars" [attr.aria-label]="'Sinal ' + info.network.signal + '%'">@for (bar of [1, 2, 3, 4]; track bar) { <i [class.on]="bar <= signalBars"></i> }</span>
+          }
+        </div>
+        <ul class="rows">
+          <li><span>IP do computador</span><b>{{ info.network.ip || '—' }}</b></li>
+          <li><span>Roteador</span><b>{{ info.network.gateway || '—' }}</b></li>
+          @if (info.network.type === 'wifi') {
+            <li><span>Sinal</span><b>{{ info.network.signal }}%{{ info.network.band ? ' · ' + info.network.band : '' }}{{ info.network.channel ? ' · canal ' + info.network.channel : '' }}</b></li>
+          } @else {
+            <li><span>Adaptador</span><b>{{ info.network.adapter || '—' }}</b></li>
+            @if (info.network.wifiAvailable) { <li><span>Wi-Fi do PC</span><b>{{ info.network.wifiConnected ? 'conectado a ' + info.network.wifiName : 'não conectado' }}</b></li> }
+          }
+        </ul>
+      } @else if (loading) { <p class="muted">Lendo a rede…</p> }
+    </section>
+
+    <!-- Computador central -->
+    <section class="card">
+      <h2><ion-icon name="desktop-outline" aria-hidden="true"></ion-icon>Central (computador)</h2>
+      @if (info) {
+        <div class="device-hero">
+          <span class="device-icon ok"><ion-icon name="server-outline" aria-hidden="true"></ion-icon></span>
+          <div><strong>{{ info.pc.name }}</strong><small>{{ info.pc.system }}</small></div>
+        </div>
+        <ul class="rows">
+          <li><span>Processador</span><b>{{ info.pc.cpu }} ({{ info.pc.cores }} núcleos)</b></li>
+          <li><span>Memória</span><b>{{ info.pc.freeGb }} GB livres de {{ info.pc.memoryGb }} GB</b></li>
+          <li><span>Ligado há</span><b>{{ info.pc.uptimeHours }} h</b></li>
+        </ul>
+      }
+    </section>
+
+    <!-- Módulos: habilitar / desabilitar -->
+    <section class="card wide">
+      <h2><ion-icon name="toggle-outline" aria-hidden="true"></ion-icon>Recursos (habilitar / desabilitar)</h2>
+      <div class="toggles">
+        <label class="toggle"><span><strong>Voz do LUCKY</strong><small>Falar as respostas em voz alta</small></span><input type="checkbox" class="switch" [checked]="voice.speak" (change)="setVoice('speak', $any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Sempre ouvindo “Lucky”</strong><small>Atende ao ouvir o nome, sem tocar no microfone</small></span><input type="checkbox" class="switch" [checked]="voice.wake" (change)="setVoice('wake', $any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>IA local</strong><small>Conversa livre, aprende fatos e dá sugestões{{ info?.services?.ai?.ready ? '' : ' (não instalada)' }}</small></span><input type="checkbox" class="switch" [checked]="info?.services?.ai?.enabled !== false" [disabled]="busy.has('ai') || !info" (change)="setAi($any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Detecção nas câmeras</strong><small>Reconhece pessoas, carros e animais</small></span><input type="checkbox" class="switch" [checked]="!!info?.services?.vision?.enabled" [disabled]="busy.has('vision') || !info?.services?.vision" (change)="setVision($any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Alertas das câmeras</strong><small>Avisa e pergunta se abre a câmera</small></span><input type="checkbox" class="switch" [checked]="!!info?.services?.vision?.alerts" [disabled]="busy.has('alerts') || !info?.services?.vision" (change)="setAlerts($any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Sincronizar Smart Life</strong><small>Atualiza aparelhos e cenas a cada 5 min</small></span><input type="checkbox" class="switch" [checked]="!!info?.services?.smartLife?.autoSync" [disabled]="busy.has('sync') || !info?.services?.smartLife?.configured" (change)="setAutoSync($any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Respostas curtas</strong><small>Fala só o essencial</small></span><input type="checkbox" class="switch" [checked]="prefs.short === true" [disabled]="busy.has('short')" (change)="setPref('short', $any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Silêncio à noite</strong><small>Das 22h às 7h só escreve</small></span><input type="checkbox" class="switch" [checked]="prefs.quietNight === true" [disabled]="busy.has('quietNight')" (change)="setPref('quietNight', $any($event.target).checked)" /></label>
+        <label class="toggle"><span><strong>Temperatura no bom dia</strong><small>Diz a temperatura ao cumprimentar</small></span><input type="checkbox" class="switch" [checked]="prefs.greetTemp === true" [disabled]="busy.has('greetTemp')" (change)="setPref('greetTemp', $any($event.target).checked)" /></label>
+      </div>
+    </section>
+
+    <!-- Aparelhos conectados -->
+    <section class="card">
+      <h2><ion-icon name="phone-portrait-outline" aria-hidden="true"></ion-icon>Aparelhos usando o LUCKY</h2>
+      <ul class="clients">
+        @for (client of info?.clients ?? []; track client.ip + client.browser + client.system) {
+          <li>
+            <span class="device-icon small" [class.ok]="client.active"><ion-icon [name]="icon(client.kind)" aria-hidden="true"></ion-icon></span>
+            <div><strong>{{ label(client) }}{{ client.thisPc ? ' (esta central)' : '' }}</strong><small>{{ client.browser || 'App' }} · {{ client.ip }}</small></div>
+            <em [class.on]="client.active">{{ client.active ? 'online' : ago(client.lastAt) }}</em>
+          </li>
+        } @empty { <li class="muted">Nenhum aparelho nos últimos 5 minutos.</li> }
+      </ul>
+      <p class="hint"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>No celular, abra <b>http://{{ info?.network?.ip || 'IP-do-PC' }}:8100</b> na mesma rede Wi-Fi.</p>
+    </section>
+
+    <!-- Serviços -->
+    <section class="card">
+      <h2><ion-icon name="pulse-outline" aria-hidden="true"></ion-icon>Serviços</h2>
+      @if (info) {
+        <ul class="services">
+          <li [class.ok]="info.services.arduinoBoard" [class.warn]="info.services.arduinoBridge && !info.services.arduinoBoard"><i></i><span>Arduino (USB)</span><b>{{ info.services.arduinoBoard ? 'conectado' : info.services.arduinoBridge ? 'ponte ligada, placa sem dados' : 'ponte desligada' }}</b></li>
+          <li [class.ok]="info.services.dvr?.online"><i></i><span>Câmeras (DVR)</span><b>{{ info.services.dvr ? (info.services.dvr.online ? info.services.dvr.channels + ' canais · ' + info.services.dvr.host : 'sem resposta em ' + info.services.dvr.host) : 'não configurado' }}</b></li>
+          <li [class.ok]="info.services.smartLife.configured"><i></i><span>Smart Life</span><b>{{ info.services.smartLife.configured ? info.services.smartLife.devices + ' aparelhos · ' + info.services.smartLife.scenes + ' cenas' : 'não vinculado' }}</b></li>
+          <li [class.ok]="info.services.ai.ready && info.services.ai.enabled" [class.warn]="info.services.ai.ready && !info.services.ai.enabled"><i></i><span>IA local</span><b>{{ info.services.ai.ready ? (info.services.ai.enabled ? info.services.ai.model : 'desligada') : 'não instalada' }}</b></li>
+          <li [class.ok]="info.internet.online"><i></i><span>Internet</span><b>{{ info.internet.online ? 'ok' : 'sem conexão' }}</b></li>
+          <li [class.ok]="info.services.ffmpeg"><i></i><span>Vídeo (FFmpeg)</span><b>{{ info.services.ffmpeg ? 'ok' : 'não encontrado' }}</b></li>
+        </ul>
+      }
+    </section>
+
+    <!-- Arduino -->
+    <section class="card">
+      <h2><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon>Arduino (ponte USB)</h2>
+      <div class="device-hero">
+        <span class="device-icon" [class.ok]="arduinoConnected" [class.bad]="!arduinoConnected"><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon></span>
+        <div><strong>{{ arduinoConnected ? 'Arduino online' : 'Arduino offline' }}</strong><small>{{ arduinoStatus }}</small></div>
+      </div>
+      <p class="hint"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>O LUCKY funciona sem o Arduino: voz, câmeras, Smart Life e IA continuam. Ele reconecta sozinho quando a placa volta.</p>
+      <button type="button" class="ghost" (click)="toggleArduino.emit()">{{ arduinoConnected ? 'Desconectar' : 'Reconectar agora' }}</button>
+    </section>
+  </div>
+
+  @if (toast) { <div class="toast" role="status"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ toast }}</div> }
+</div>

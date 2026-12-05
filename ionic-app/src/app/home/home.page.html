@@ -68,6 +68,8 @@
         <div class="column wide"><app-pc-audio></app-pc-audio></div>
         } @else if (tab === 'chuva') {
         <div class="column wide"><app-rain></app-rain></div>
+        } @else if (tab === 'sensor') {
+        <div class="column wide"><app-auron-settings [arduinoConnected]="connected" [arduinoStatus]="statusMessage" (toggleArduino)="toggleConnection()"></app-auron-settings></div>
         } @else {
         <div class="column">
         <section class="connection panel" aria-labelledby="connection-title">
