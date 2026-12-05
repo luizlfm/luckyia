@@ -15,7 +15,30 @@
     @if (current && playerUrl) {
       <section class="watch">
         <div class="yt-player">
-          <iframe [src]="playerUrl" title="Player do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <iframe #ytFrame [src]="playerUrl" (load)="onFrameLoad()" title="Player do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <!-- controles do LUCKY -->
+        <div class="ctl">
+          <div class="ctl-seek">
+            <span>{{ timeLabel }}</span>
+            <input type="range" min="0" max="1000" [value]="seekValue" [disabled]="!ytDuration" (input)="seekPreview(+$any($event.target).value)" (change)="seekCommit(+$any($event.target).value)" aria-label="Posição do vídeo" />
+            <span>{{ durationLabel }}</span>
+          </div>
+          <div class="ctl-row">
+            <div class="ctl-main">
+              <button type="button" class="cb" (click)="playPrevious()" aria-label="Anterior" title="Anterior"><ion-icon name="play-skip-back" aria-hidden="true"></ion-icon></button>
+              <button type="button" class="cb" (click)="seekBy(-10)" aria-label="Voltar 10 segundos" title="Voltar 10 s"><ion-icon name="play-back" aria-hidden="true"></ion-icon><small>10</small></button>
+              <button type="button" class="cb big" (click)="togglePlay()" [attr.aria-label]="ytPlaying ? 'Pausar' : 'Tocar'"><ion-icon [name]="ytPlaying ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+              <button type="button" class="cb" (click)="seekBy(10)" aria-label="Avançar 10 segundos" title="Avançar 10 s"><small>10</small><ion-icon name="play-forward" aria-hidden="true"></ion-icon></button>
+              <button type="button" class="cb" (click)="playNext()" aria-label="Próximo" title="Próximo"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon></button>
+            </div>
+            <div class="ctl-side">
+              <button type="button" class="cb sm" (click)="toggleMute()" [attr.aria-label]="ytMuted ? 'Ativar som' : 'Sem som'"><ion-icon [name]="ytMuted || ytVolume === 0 ? 'volume-mute' : ytVolume < 50 ? 'volume-low' : 'volume-high'" aria-hidden="true"></ion-icon></button>
+              <input class="vol" type="range" min="0" max="100" [value]="ytMuted ? 0 : ytVolume" (input)="setVolume(+$any($event.target).value)" aria-label="Volume" />
+              <button type="button" class="cb sm" [class.on]="autoNext" (click)="toggleAutoNext()" [title]="autoNext ? 'Reprodução automática ligada' : 'Reprodução automática desligada'" aria-label="Reprodução automática"><ion-icon name="infinite" aria-hidden="true"></ion-icon></button>
+              <button type="button" class="cb sm" (click)="fullscreen()" aria-label="Tela cheia" title="Tela cheia"><ion-icon name="scan" aria-hidden="true"></ion-icon></button>
+            </div>
+          </div>
         </div>
         <div class="watch-info">
           <div class="wi-text"><h3>{{ current.title }}</h3><span>{{ current.channel }}@if (current.views) { · {{ views(current.views) }} }</span></div>
