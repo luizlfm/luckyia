@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { AuronUiService } from './auron-ui.service';
-import { luckyBase } from './bridge-config';
+import { CLOUD, luckyBase } from './bridge-config';
 import { AuthService, LuckyUser, Role, withToken } from './auth.service';
 
 interface Client { ip: string; thisPc: boolean; kind: string; system: string; browser: string; model: string; lastAt: number; active: boolean }
@@ -295,6 +295,12 @@ export class AuronSettingsComponent implements OnInit, OnDestroy {
   /** Toca uma frase com a voz do LUCKY (para conferir a pronúncia). */
   listen(text: string): void {
     if (!text.trim()) return;
+    if (CLOUD) {
+      // online a voz é gerada no próprio aparelho (o servidor não fala): usa a voz do LUCKY daqui
+      const word = text.trim();
+      this.ui.previewVoice(this.sayCustom[word] ?? this.sayDefaults[word] ?? word);
+      return;
+    }
     this.audio?.pause();
     this.audio = new Audio(withToken(`${this.bridge}/tts?${new URLSearchParams({ text })}`));
     void this.audio.play().catch(() => this.say('Clique na página e tente de novo (o navegador bloqueou o som).'));

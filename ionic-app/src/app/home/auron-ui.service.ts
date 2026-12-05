@@ -40,6 +40,13 @@ export class AuronUiService {
     this.say$.next(text);
   }
 
+  /** Só tocar uma frase com a voz do LUCKY (ex.: "Ouvir" da pronúncia), sem esperar resposta. */
+  readonly preview$ = new Subject<string>();
+
+  previewVoice(text: string): void {
+    this.preview$.next(text);
+  }
+
   /** Frase enviada ao Lucky como se você tivesse digitado (ex.: "aprenda o comando …"). */
   readonly prompt$ = new Subject<string>();
 

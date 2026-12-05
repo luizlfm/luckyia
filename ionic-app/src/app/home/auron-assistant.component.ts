@@ -648,6 +648,14 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       if (!this.speakReplies || !this.isVoiceOwner) this.listenForAnswer();
       this.changeDetector.detectChanges();
     })));
+    // "Ouvir" da tela de pronúncia: fala com a voz do LUCKY (mesmo com a resposta falada desligada).
+    this.subscriptions.push(this.ui.preview$.subscribe((text) => this.zone.run(() => {
+      const wasOn = this.speakReplies;
+      if (!this.isVoiceOwner) this.claimVoice(false);
+      this.speakReplies = true;
+      this.say(text);
+      this.speakReplies = wasOn;
+    })));
     // Tela Configurações ligando/desligando a voz ou o "sempre ouvindo".
     this.subscriptions.push(this.ui.voiceSet$.subscribe((set) => this.zone.run(() => {
       if (set.speak !== undefined && set.speak !== this.speakReplies) this.toggleSpeak();
