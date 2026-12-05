@@ -116,6 +116,9 @@ export function spokenForm(text: string): string {
 }
 
 // Tipagem mínima da Web Speech API (não está no lib.dom padrão).
+/** Um trecho de fala do "sempre ouvindo": se já bipou (nome reconhecido no começo) e se terminou. */
+interface WakeSegment { chimed: boolean; probed: boolean; done: boolean; }
+
 interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
@@ -3110,8 +3113,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     let recorder: MediaRecorder | null = null;
     let chunks: Blob[] = [];
     let segStart = 0;
+    let seg: WakeSegment = { chimed: false, probed: false, done: false };
     const startRec = () => {
       chunks = [];
+      seg = { chimed: false, probed: false, done: false };
       const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       rec.start(250);
@@ -3123,7 +3128,9 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       recorder = null;
       if (!rec || rec.state === 'inactive') return;
       const mine = chunks;
-      rec.onstop = keep ? () => this.zone.run(() => void this.sendWakeSegment(new Blob(mine, { type: rec.mimeType || type || 'audio/webm' }), voiceMs, loop)) : null;
+      const mySeg = seg;
+      if (!keep) mySeg.done = true;
+      rec.onstop = keep ? () => this.zone.run(() => void this.sendWakeSegment(new Blob(mine, { type: rec.mimeType || type || 'audio/webm' }), voiceMs, loop, mySeg)) : null;
       try { rec.stop(); } catch { /* já parado */ }
     };
 
@@ -3150,13 +3157,24 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const voiceLevel = this.mood === 'speaking' ? Math.max(0.2, floor * 2.6 + 0.08) : Math.max(0.08, floor * 1.6 + 0.03);
       this.levels = this.levels.map((_, i) => Math.max(0.08, Math.min(1, level * 2.4 * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.7 + now / 120))))));
       // Enquanto o LUCKY fala/pensa ou manda um trecho: não grava (senão ouve a própria voz).
-      const busy = this.mood === 'thinking' || this.wakeSending || !!this.recorder;
+      // (não para enquanto um trecho é transcrito: quem fala logo depois do bip não é cortado)
+      const busy = this.mood === 'thinking' || !!this.recorder;
       if (busy) {
         if (recorder) stopRec(false, 0);
         heardAt = 0; voiceMs = 0;
       } else {
         if (!recorder) startRec();
         if (level > voiceLevel) { lastLoud = now; heardAt ||= now; voiceMs += now - lastTick; }
+        // Bip imediato: na primeira pausinha depois de ~1 palavra (ou após 1 s de fala), manda só
+        // o começo para conferir se é "Lucky" — enquanto isso continua gravando o resto do pedido.
+        const s = seg;
+        const rec = recorder as MediaRecorder | null;
+        if (rec && heardAt && !s.probed && voiceMs >= 200 && (now - lastLoud >= 140 || now - heardAt >= 1000) && !(Date.now() < this.nameHeardUntil)) {
+          s.probed = true;
+          const mine = chunks;
+          rec.addEventListener('dataavailable', () => this.zone.run(() => void this.probeWake(new Blob(mine.slice(), { type: rec.mimeType || type || 'audio/webm' }), s, loop)), { once: true });
+          try { rec.requestData(); } catch { s.probed = false; }
+        }
         const tail = now - heardAt > 2500 ? 900 : now - heardAt < 1100 ? 500 : 750;
         if (heardAt && (now - lastLoud > tail || now - heardAt > 10000)) {
           // fim da fala: manda o trecho
@@ -3177,6 +3195,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   /** Primeiro toque/tecla na página: libera o áudio do "sempre ouvindo" (regra do navegador). */
   private readonly unlockAudio = () => {
     if (this.audioContext?.state === 'suspended') void this.audioContext.resume().catch(() => undefined);
+    // libera também o som do bip (senão o primeiro bip sai atrasado ou mudo)
+    this.ensurePlayerContext();
   };
 
   /** Ouviu só "Lucky": bip (já tocado) e escuta a próxima frase sem precisar repetir o nome. */
@@ -3186,39 +3206,64 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.listenForAnswer();
   }
 
-  private async sendWakeSegment(audio: Blob, voiceMs: number, loop: number): Promise<void> {
-    if (loop !== this.wakeLoop) return;
+  /** Transcreve só o começo da fala: se for "Lucky", bipa na hora (o resto continua gravando). */
+  private async probeWake(audio: Blob, seg: WakeSegment, loop: number): Promise<void> {
+    if (audio.size < 1500 || loop !== this.wakeLoop) return;
+    const speech = this.mood === 'speaking' ? this.speakingText : '';
+    try {
+      const heard = await this.sttText(audio, 'probe=1');
+      if (loop !== this.wakeLoop || seg.done || seg.chimed || !heard) return;
+      const lead = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)/i.exec(heard);
+      if (!lead || !(WAKE_WORD.test(lead[1]) || isWakeWord(lead[1]))) return;
+      // a própria voz do LUCKY dizendo "Lucky" no microfone
+      if (speech && this.isOwnEcho(heard, speech)) return;
+      seg.chimed = true;
+      if (this.mood === 'speaking') this.stopSpeaking();
+      void this.chime();
+      this.nameHeardUntil = Date.now() + 15000;
+      this.wakeArmed = false;
+      this.mood = 'listening';
+      this.bubble = 'Pode falar, estou ouvindo…';
+      this.changeDetector.detectChanges();
+    } catch { /* sem internet: o trecho inteiro ainda é conferido */ }
+  }
+
+  private async sttText(audio: Blob, query = ''): Promise<string> {
+    const token = sessionToken();
+    const response = await fetch(`${luckyBase()}/stt${query ? `?${query}` : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': audio.type.split(';')[0], ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: audio,
+    });
+    return String(((await response.json().catch(() => ({}))) as { text?: string }).text || '').trim();
+  }
+
+  private async sendWakeSegment(audio: Blob, voiceMs: number, loop: number, seg: WakeSegment): Promise<void> {
+    if (loop !== this.wakeLoop) { seg.done = true; return; }
     // Só age com "Lucky". Exceção: você disse só "Lucky" há pouco → a próxima frase é o pedido.
-    const answering = Date.now() < this.nameHeardUntil;
+    const answeringAtStart = Date.now() < this.nameHeardUntil;
     // LUCKY estava falando quando você falou: pode ser para interromper
     const talkingOver = this.mood === 'speaking';
     const speechAtStart = this.speakingText;
-    if (audio.size < 2000 || voiceMs < (answering || talkingOver ? 120 : 300)) return;
+    if (audio.size < 2000 || voiceMs < (answeringAtStart || talkingOver || seg.chimed ? 120 : 300)) { seg.done = true; return; }
     this.wakeSending = true;
-    const prevMood = this.mood;
-    const prevBubble = this.bubble;
-    if (!talkingOver) {
-      this.mood = 'thinking';
-      this.bubble = 'Pensando…';
-    }
-    this.changeDetector.detectChanges();
-    // não era com "Lucky": volta como estava
-    const restore = () => { if (this.mood === 'thinking') { this.mood = prevMood === 'thinking' ? 'idle' : prevMood; this.bubble = prevBubble; } };
+    // (sem "Pensando…" aqui: só aparece quando for mesmo um pedido)
+    const beep = () => { if (!seg.chimed) { seg.chimed = true; void this.chime(); } };
     try {
-      const token = sessionToken();
-      const response = await fetch(`${luckyBase()}/stt${answering ? '?short=1' : ''}`, {
-        method: 'POST',
-        headers: { 'Content-Type': audio.type.split(';')[0], ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: audio,
-      });
-      const heard = String(((await response.json().catch(() => ({}))) as { text?: string }).text || '').trim();
-      if (loop !== this.wakeLoop || !heard) { restore(); return; }
-      if (talkingOver) {
+      const heard = await this.sttText(audio, answeringAtStart || seg.chimed ? 'short=1' : '');
+      seg.done = true;
+      // o bip pode ter vindo durante a transcrição
+      const answering = answeringAtStart || seg.chimed || Date.now() < this.nameHeardUntil;
+      if (loop !== this.wakeLoop || !heard) {
+        if (seg.chimed && loop === this.wakeLoop) this.heardName();
+        return;
+      }
+      if (talkingOver && !seg.chimed) {
         // a própria voz do LUCKY voltando pelo microfone: ignora
         if (this.isOwnEcho(heard, speechAtStart)) return;
         // é você: para de falar na hora e atende o que você disse
         this.stopSpeaking();
-        void this.chime();
+        beep();
         const leadWord = /^\s*(?:(?:ei|hey|oi|olá|ola)[\s,]+)?([^\s,.!?]+)[\s,.!?]*/i.exec(heard);
         const request = leadWord && (WAKE_WORD.test(leadWord[1]) || isWakeWord(leadWord[1])) ? heard.slice(leadWord[0].length).trim() : heard;
         if (request.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {
@@ -3234,11 +3279,10 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       const match = lead && (WAKE_WORD.test(lead[1]) || isWakeWord(lead[1])) ? (Object.assign([lead[0]], { index: 0 }) as unknown as RegExpMatchArray) : null;
       if (match) {
         const rest = heard.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.!?]+/, '').trim();
-        // som de "estou ouvindo" assim que reconhece o nome
-        void this.chime();
+        // som de "estou ouvindo" assim que reconhece o nome (se ainda não bipou)
+        beep();
         if (rest.replace(/[^a-zà-ú0-9]/gi, '').length < 2) {
           // Só "Lucky": responde e a próxima frase (sem o nome) já vale como pedido.
-          restore();
           this.heardName();
           return;
         }
@@ -3255,8 +3299,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         this.send(heard);
       }
       // sem "Lucky": era conversa da casa, ignora
-      else restore();
-    } catch { restore(); /* sem internet: tenta no próximo trecho */ }
+    } catch { seg.done = true; /* sem internet: tenta no próximo trecho */ }
     finally {
       this.wakeSending = false;
       this.changeDetector.detectChanges();

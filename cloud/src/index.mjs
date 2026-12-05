@@ -304,18 +304,12 @@ async function route(request, env, ctx) {
       if (audio.length > 4_000_000) return json(413, { ok: false, error: 'Fala longa demais.' });
       let bin = '';
       for (let i = 0; i < audio.length; i += 0x8000) bin += String.fromCharCode(...audio.subarray(i, i + 0x8000));
-      // vocabulário da casa: ajuda o Whisper a acertar nomes de aparelhos e cenas
-      const names = new Set();
-      for (const d of (await getJson(env, 'devices', {})).devices ?? []) if (d?.name) names.add(String(d.name));
-      for (const s of (await getJson(env, 'scenes', {})).scenes ?? []) if (s?.name) names.add(String(s.name));
-      const vocab = [...names].slice(0, 40).join(', ');
-      const shortAnswer = url.searchParams.get('short') === '1';
-      const prompt = `Conversa com o LUCKY.${vocab ? ` ${vocab}.` : ''}`.slice(0, 600);
+      // probe=1: só o começo da fala, para o app bipar rápido quando ouvir "Lucky"
+      const shortAnswer = url.searchParams.get('short') === '1' || url.searchParams.get('probe') === '1';
+      // sem initial_prompt: com barulho ele "inventava" pedidos usando os nomes dos aparelhos
       const input = shortAnswer
         ? { audio: btoa(bin), language: 'pt', task: 'transcribe' }
-        // sem initial_prompt: com barulho ele "inventava" pedidos usando os nomes da lista
         : { audio: btoa(bin), language: 'pt', task: 'transcribe', vad_filter: true };
-      void prompt;
       let result;
       try { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', input); }
       catch { result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: input.audio, language: 'pt', task: 'transcribe' }); }
@@ -325,17 +319,13 @@ async function route(request, env, ctx) {
       // frases curtinhas que ele "ouve" no silêncio ou num barulho
       const bare = text.toLowerCase().replace(/[^a-zà-ú ]/g, '').trim();
       // short=1: o app está esperando resposta curta (sim/não/ok), então essas valem
-      if (url.searchParams.get('short') === '1') {
+      if (shortAnswer) {
         if (/^(obrigad[oa] por assistir|música|aplausos|risos|silêncio|thank you|you)$/.test(bare)) text = '';
       } else if (/^(obrigad[oa]|muito obrigad[oa]|tchau|tchau tchau|valeu|ok|okay|tá|ta|e aí|eai|oi|ah|é|hum|hmm|sim|não|nao|música|aplausos|risos|silêncio|thank you|thanks|bye|you)$/.test(bare)) text = '';
       // todos os trechos com cara de "sem fala"
       const segments = Array.isArray(result?.segments) ? result.segments : [];
       if (segments.length && segments.every((s) => Number(s?.no_speech_prob) > (shortAnswer ? 0.8 : 0.6))) text = '';
-      // repetiu o vocabulário que mandamos (acontece no silêncio)
-      const low = text.toLowerCase();
-      if (/conversa com o lucky/i.test(text) || [...names].filter((n) => low.includes(n.toLowerCase())).length >= 3) text = '';
-      // diagnóstico temporário da palavra "Lucky" (wrangler tail)
-      console.log(JSON.stringify({ stt: String(result?.text || '').slice(0, 120), kept: text.slice(0, 120), short: shortAnswer, bytes: audio.length, nsp: segments.map((s) => Number(s?.no_speech_prob).toFixed(2)) }));
+      if (/conversa com o lucky/i.test(text)) text = '';
       return json(200, { ok: true, text });
     }
 
