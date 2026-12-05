@@ -7,8 +7,14 @@ import { createCameras } from './cameras.mjs';
 import { getJson, putJson } from './store.mjs';
 import { catalog, sanitizeVoice, DEFAULT_SAY } from './voice.mjs';
 import { createArduino } from './arduino.mjs';
+import { createSpotify } from './spotify.mjs';
+import { createYoutube } from './youtube.mjs';
 
-const ADMIN_ONLY = ['/configure', '/disconnect', '/tuya/config', '/tuya/disconnect', '/tuya/forget', '/tuya/restore', '/tuya/settings', '/llm/settings', '/tts/settings', '/tts/pronunciations', '/vision', '/vision/reset', '/layout'];
+const APP_URL = 'https://luckyia-8898f.web.app/';
+const page = (title, text, ok) => new Response(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>${ok ? `<meta http-equiv="refresh" content="2;url=${APP_URL}">` : ''}<style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#07111d;color:#e6f1fb;font:16px system-ui,sans-serif;text-align:center}main{padding:28px;max-width:420px}h1{color:${ok ? '#34d399' : '#f87171'};font-size:1.4rem}a{color:#22d3ee}</style></head><body><main><h1>${title}</h1><p>${text}</p><p><a href="${APP_URL}">Voltar ao LUCKY</a></p></main></body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const ADMIN_ONLY = ['/spotify/setup', '/spotify/disconnect', '/youtube/setup', '/configure', '/disconnect', '/tuya/config', '/tuya/disconnect', '/tuya/forget', '/tuya/restore', '/tuya/settings', '/llm/settings', '/tts/settings', '/tts/pronunciations', '/vision', '/vision/reset', '/layout'];
 
 function allowedOrigin(origin) {
   if (!origin) return '';
@@ -70,6 +76,16 @@ async function route(request, env, ctx) {
     const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
     if (!pair || pair.exp < Date.now() || code !== pair.code || !env.TUNNEL_KEY) return new Response('echo "Código inválido ou vencido. Peça um novo."\n', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     return new Response(phoneScript(String(env.TUNNEL_KEY).trim(), url.origin, String(url.searchParams.get('dvr') || 'http://192.168.1.12:3389')), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
+  // Volta do login do Spotify (o navegador chega aqui sem a sessão do LUCKY; o "state" protege).
+  if (method === 'GET' && path === '/spotify/callback') {
+    try {
+      await createSpotify(env).callback(url);
+      return page('Spotify conectado!', 'Voltando ao LUCKY…', true);
+    } catch (error) {
+      return page('Não deu certo', escapeHtml(error.message || 'Falha no login do Spotify.'), false);
+    }
   }
 
   // Placa Arduino (Ethernet Shield): autentica pela chave própria, sem login.
@@ -157,6 +173,46 @@ async function route(request, env, ctx) {
     if (camMatch) {
       const channel = Number(camMatch[1]);
       return camMatch[2] === 'snapshot' ? cameras.snapshot(channel) : cameras.mjpeg(channel, camMatch[2]);
+    }
+
+    // ---------- Spotify ----------
+    if (path.startsWith('/spotify/')) {
+      const spotify = createSpotify(env);
+      try {
+        if (method === 'GET' && path === '/spotify/status') return json(200, await spotify.status());
+        if (method === 'GET' && path === '/spotify/login') {
+          if (user.role !== 'admin') return json(403, { ok: false, error: 'Só o administrador conecta o Spotify.' });
+          return json(200, await spotify.loginUrl(url.origin));
+        }
+        if (method === 'POST' && path === '/spotify/setup') return json(200, await spotify.setup(await body(request, 2048)));
+        if (method === 'POST' && path === '/spotify/disconnect') return json(200, await spotify.disconnect());
+        if (method === 'POST' && path === '/spotify/control') return json(200, await spotify.control(await body(request, 2048)));
+        if (method === 'POST' && path === '/spotify/play') return json(200, await spotify.play(await body(request, 2048)));
+        if (method === 'POST' && path === '/spotify/play-uri') return json(200, await spotify.playUri(await body(request, 8192)));
+        if (method === 'GET' && path === '/spotify/token') return json(200, await spotify.playerToken());
+        if (method === 'GET' && path === '/spotify/library') return json(200, await spotify.library());
+        if (method === 'GET' && path === '/spotify/search') return json(200, await spotify.search(url.searchParams.get('q')));
+        if (method === 'GET' && path === '/spotify/queue') return json(200, await spotify.queue());
+        const pl = method === 'GET' && path.match(/^\/spotify\/playlist\/([A-Za-z0-9]+)$/);
+        if (pl) return json(200, await spotify.playlist(pl[1]));
+        return json(404, { ok: false, error: 'Rota desconhecida' });
+      } catch (error) {
+        return json(error.status || 400, { ok: false, error: error.message || 'Falha no Spotify' });
+      }
+    }
+
+    // ---------- YouTube ----------
+    if (path.startsWith('/youtube/')) {
+      const youtube = createYoutube(env);
+      try {
+        if (method === 'GET' && path === '/youtube/status') return json(200, await youtube.status());
+        if (method === 'POST' && path === '/youtube/setup') return json(200, await youtube.setup(await body(request, 2048)));
+        if (method === 'GET' && path === '/youtube/search') return json(200, await youtube.search(url.searchParams.get('q'), url.searchParams.get('page')));
+        if (method === 'GET' && path === '/youtube/trending') return json(200, await youtube.trending(url.searchParams.get('cat')));
+        return json(404, { ok: false, error: 'Rota desconhecida' });
+      } catch (error) {
+        return json(error.status || 400, { ok: false, error: error.message || 'Falha no YouTube' });
+      }
     }
 
     // ---------- Análise de movimento (não existe na nuvem) ----------

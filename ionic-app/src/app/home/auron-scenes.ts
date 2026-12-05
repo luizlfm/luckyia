@@ -128,6 +128,7 @@ export const ACTION_CATALOG: ActionInfo[] = [
 export const SCREENS: Array<{ id: string; label: string }> = [
   { id: 'inicio', label: 'Início' },
   { id: 'cameras', label: 'Câmeras' },
+  { id: 'apps', label: 'Aplicativos' },
   { id: 'system', label: 'Dispositivos' },
   { id: 'painel', label: 'Painel de equipamentos' },
   { id: 'automacao', label: 'Automação' },

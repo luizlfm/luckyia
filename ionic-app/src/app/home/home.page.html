@@ -26,6 +26,7 @@
       <nav class="side-nav" aria-label="Navegação">
         <button type="button" [class.active]="tab === 'inicio'" (click)="setTab('inicio')"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon><span>Início</span></button>
         @if (can('cameras')) { <button type="button" [class.active]="tab === 'cameras'" (click)="setTab('cameras')"><ion-icon name="videocam-outline" aria-hidden="true"></ion-icon><span>Câmeras</span></button> }
+        <button type="button" [class.active]="tab === 'apps'" (click)="setTab('apps')"><ion-icon name="apps-outline" aria-hidden="true"></ion-icon><span>Aplicativos</span></button>
         <button type="button" [class.active]="tab === 'system' || tab === 'painel'" (click)="setTab('system')"><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon><span>Dispositivos</span></button>
         <button type="button" [class.active]="tab === 'automacao' || tab === 'servo'" (click)="setTab('automacao')"><ion-icon name="color-wand-outline" aria-hidden="true"></ion-icon><span>Automação</span></button>
         @if (can('aprendizado')) { <button type="button" [class.active]="tab === 'aprendizado'" (click)="setTab('aprendizado')"><ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon><span>LUCKY IA</span></button> }
@@ -51,6 +52,8 @@
         <!-- conteúdo é o próprio LUCKY acima -->
         } @else if (tab === 'automacao') {
         <div class="column wide"><app-auron-automation (navigate)="setTab($event)"></app-auron-automation></div>
+        } @else if (tab === 'apps') {
+        <div class="column wide"><app-auron-apps></app-auron-apps></div>
         } @else if (tab === 'cameras') {
         <div class="column wide"><app-camera-monitor></app-camera-monitor></div>
         } @else if (tab === 'system') {

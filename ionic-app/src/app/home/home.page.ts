@@ -12,7 +12,7 @@ interface SensorReading {
   status?: string;
 }
 
-type HomeTab = 'inicio' | 'cameras' | 'automacao' | 'lcd' | 'rfid' | 'esp' | 'sensor' | 'servo' | 'temperatura' | 'sompc' | 'chuva' | 'system' | 'painel' | 'aprendizado' | 'sobre';
+type HomeTab = 'inicio' | 'cameras' | 'apps' | 'automacao' | 'lcd' | 'rfid' | 'esp' | 'sensor' | 'servo' | 'temperatura' | 'sompc' | 'chuva' | 'system' | 'painel' | 'aprendizado' | 'sobre';
 
 @Component({
   selector: 'app-home',
@@ -38,7 +38,7 @@ export class HomePage implements OnInit, OnDestroy {
   private authSubscription?: Subscription;
   readonly auth = inject(AuthService);
   /** Telas que o morador pode abrir (o resto é só do administrador). */
-  private static readonly RESIDENT_TABS: HomeTab[] = ['inicio', 'system', 'automacao', 'sobre'];
+  private static readonly RESIDENT_TABS: HomeTab[] = ['inicio', 'apps', 'system', 'automacao', 'sobre'];
 
   can(tab: HomeTab): boolean {
     return this.auth.isAdmin || HomePage.RESIDENT_TABS.includes(tab);
@@ -54,7 +54,7 @@ export class HomePage implements OnInit, OnDestroy {
   }
   /** Telas visitadas, para o "voltar" do controle remoto. */
   private history: HomeTab[] = [];
-  private static readonly TABS: HomeTab[] = ['inicio', 'cameras', 'automacao', 'lcd', 'rfid', 'esp', 'sensor', 'servo', 'temperatura', 'sompc', 'chuva', 'system', 'painel', 'aprendizado', 'sobre'];
+  private static readonly TABS: HomeTab[] = ['inicio', 'cameras', 'apps', 'automacao', 'lcd', 'rfid', 'esp', 'sensor', 'servo', 'temperatura', 'sompc', 'chuva', 'system', 'painel', 'aprendizado', 'sobre'];
 
   ngOnInit(): void {
     // Sem login não aparece nada: confere se esta aba ainda tem sessão válida.

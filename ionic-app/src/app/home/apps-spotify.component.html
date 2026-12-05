@@ -1,0 +1,238 @@
+<div class="sp">
+  @if (error) { <p class="msg err" role="alert"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon><span>{{ error }}</span><button type="button" aria-label="Fechar" (click)="error = ''"><ion-icon name="close" aria-hidden="true"></ion-icon></button></p> }
+  @if (notice && !error) { <p class="msg ok" role="status"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon><span>{{ notice }}</span><button type="button" aria-label="Fechar" (click)="notice = ''"><ion-icon name="close" aria-hidden="true"></ion-icon></button></p> }
+
+  @if (loading && !status) {
+    <div class="state"><span class="spin"></span>Carregando o Spotify…</div>
+  } @else if (status && !status.configured) {
+    <!-- ---------- 1º passo: app do Spotify ---------- -->
+    <div class="setup">
+      <div class="setup-head"><span class="logo"><img src="https://cdn.simpleicons.org/spotify/1db954" alt="" /></span><div><h3>Conectar o Spotify</h3><p>Uma vez só. Depois é só pedir: “Lucky, toca …”.</p></div></div>
+      @if (auth.isAdmin) {
+        <ol>
+          <li>Entre em <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> com sua conta e toque em <b>Create app</b>.</li>
+          <li>Nome: <b>LUCKY</b>. Em <b>Redirect URIs</b>, cole:
+            <span class="copy"><code>{{ redirectUri }}</code><button type="button" (click)="copyRedirect()" aria-label="Copiar"><ion-icon name="copy-outline" aria-hidden="true"></ion-icon></button></span></li>
+          <li>Marque <b>Web API</b> e <b>Web Playback SDK</b>, aceite os termos e salve.</li>
+          <li>Em <b>Settings</b>, copie o <b>Client ID</b> e cole aqui:</li>
+        </ol>
+        <form class="row" (ngSubmit)="saveClientId()">
+          <input name="clientId" [(ngModel)]="clientId" placeholder="Client ID (32 letras e números)" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="btn green" [disabled]="busy === 'setup' || clientId.trim().length < 20">Salvar</button>
+        </form>
+        <p class="hint">Tocar e controlar música exige o plano <b>Spotify Premium</b>.</p>
+      } @else { <p class="hint">O administrador ainda não conectou o Spotify.</p> }
+    </div>
+  } @else if (status && !status.connected) {
+    <div class="setup center">
+      <span class="logo big"><img src="https://cdn.simpleicons.org/spotify/1db954" alt="" /></span>
+      <h3>Falta entrar na sua conta</h3>
+      <p>Você será levado ao Spotify para autorizar o LUCKY e volta sozinho.</p>
+      @if (auth.isAdmin) {
+        <button type="button" class="btn green lg" [disabled]="busy === 'connect'" (click)="connect()"><ion-icon name="log-in-outline" aria-hidden="true"></ion-icon>Conectar Spotify</button>
+        <button type="button" class="link" (click)="disconnect()">Trocar Client ID</button>
+      } @else { <p class="hint">Peça ao administrador para conectar.</p> }
+    </div>
+  } @else if (status?.connected) {
+    @if (needsReconnect && auth.isAdmin) {
+      <p class="msg warn"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>Reconecte para a música tocar aqui dentro do LUCKY.</span><button type="button" class="btn sm green" (click)="connect()">Reconectar</button></p>
+    }
+    <div class="layout">
+      <!-- ---------- Biblioteca ---------- -->
+      <aside class="lib">
+        <form class="search" (ngSubmit)="search()">
+          <ion-icon name="search" aria-hidden="true"></ion-icon>
+          <input name="q" [(ngModel)]="query" placeholder="O que você quer ouvir?" autocomplete="off" />
+        </form>
+        <nav>
+          <button type="button" [class.on]="view === 'home'" (click)="view = 'home'"><ion-icon name="home" aria-hidden="true"></ion-icon>Início</button>
+          <button type="button" [class.on]="view === 'liked'" (click)="view = 'liked'"><ion-icon name="heart" aria-hidden="true"></ion-icon>Curtidas</button>
+          <button type="button" [class.on]="view === 'recent'" (click)="view = 'recent'"><ion-icon name="time" aria-hidden="true"></ion-icon>Recentes</button>
+        </nav>
+        <small class="lib-title">SUAS PLAYLISTS</small>
+        <div class="lib-list">
+          @for (p of playlists; track p.id) {
+            <button type="button" class="lib-item" [class.on]="openList?.uri === p.uri && view === 'playlist'" (click)="openPlaylist(p)">
+              @if (p.image) { <img [src]="p.image" alt="" loading="lazy" /> } @else { <span class="ph"><ion-icon name="musical-notes" aria-hidden="true"></ion-icon></span> }
+              <span><strong>{{ p.name }}</strong><small>{{ p.owner }}</small></span>
+              @if (status?.playing?.context === p.uri) { <ion-icon class="eq" name="volume-medium" aria-hidden="true"></ion-icon> }
+            </button>
+          } @empty { <p class="hint">Nenhuma playlist ainda.</p> }
+        </div>
+      </aside>
+
+      <!-- ---------- Conteúdo ---------- -->
+      <section class="content">
+        @switch (view) {
+          @case ('home') {
+            <h3 class="greet">{{ greeting }}{{ status?.user ? ', ' + status?.user : '' }}</h3>
+            @if (playlists.length) {
+              <div class="quick">
+                @for (p of playlists.slice(0, 6); track p.id) {
+                  <div class="quick-item" (click)="openPlaylist(p)">
+                    @if (p.image) { <img [src]="p.image" alt="" /> } @else { <span class="ph"><ion-icon name="musical-notes" aria-hidden="true"></ion-icon></span> }
+                    <strong>{{ p.name }}</strong>
+                    <button type="button" class="fab" aria-label="Tocar playlist" (click)="$event.stopPropagation(); play(p.uri)"><ion-icon name="play" aria-hidden="true"></ion-icon></button>
+                  </div>
+                }
+              </div>
+            }
+            @if (recent.length) {
+              <h4>Tocadas recentemente</h4>
+              <div class="shelf">
+                @for (t of recent; track t.uri) {
+                  <div class="card" [class.current]="isCurrent(t.uri)" (click)="play(t.uri, '', recent)">
+                    <div class="art">@if (t.image) { <img [src]="t.image" alt="" loading="lazy" /> }<span class="fab"><ion-icon name="play" aria-hidden="true"></ion-icon></span></div>
+                    <strong>{{ t.title }}</strong><small>{{ t.artist }}</small>
+                  </div>
+                }
+              </div>
+            }
+            @if (playlists.length > 6) {
+              <h4>Suas playlists</h4>
+              <div class="shelf">
+                @for (p of playlists.slice(6); track p.id) {
+                  <div class="card" (click)="openPlaylist(p)">
+                    <div class="art">@if (p.image) { <img [src]="p.image" alt="" loading="lazy" /> }<span class="fab" (click)="$event.stopPropagation(); play(p.uri)"><ion-icon name="play" aria-hidden="true"></ion-icon></span></div>
+                    <strong>{{ p.name }}</strong><small>{{ p.count ? p.count + ' músicas' : p.owner }}</small>
+                  </div>
+                }
+              </div>
+            }
+            @if (!playlists.length && !recent.length) { <div class="state">Procure uma música, artista ou playlist acima.</div> }
+          }
+
+          @case ('playlist') {
+            @if (openList; as list) {
+              <header class="list-head">
+                @if (list.image) { <img [src]="list.image" alt="" /> } @else { <span class="ph big"><ion-icon name="musical-notes" aria-hidden="true"></ion-icon></span> }
+                <div><small>PLAYLIST</small><h3>{{ list.name }}</h3><span>{{ list.owner }} · {{ list.tracks.length }} músicas</span>
+                  <button type="button" class="btn green" (click)="play(list.tracks[0]?.uri || list.uri, list.uri)" [disabled]="!list.uri"><ion-icon name="play" aria-hidden="true"></ion-icon>Tocar</button>
+                </div>
+              </header>
+              @if (busy === 'list') { <div class="state"><span class="spin"></span>Abrindo…</div> }
+              <ng-container *ngTemplateOutlet="trackList; context: { $implicit: list.tracks, ctx: list.uri }"></ng-container>
+            }
+          }
+
+          @case ('liked') {
+            <header class="list-head liked"><span class="ph big heart"><ion-icon name="heart" aria-hidden="true"></ion-icon></span><div><small>PLAYLIST</small><h3>Músicas curtidas</h3><span>{{ liked.length }} mais recentes</span>
+              <button type="button" class="btn green" [disabled]="!liked.length" (click)="play(liked[0].uri, '', liked)"><ion-icon name="play" aria-hidden="true"></ion-icon>Tocar</button></div></header>
+            <ng-container *ngTemplateOutlet="trackList; context: { $implicit: liked, ctx: '' }"></ng-container>
+          }
+
+          @case ('recent') {
+            <header class="list-head"><span class="ph big"><ion-icon name="time" aria-hidden="true"></ion-icon></span><div><small>HISTÓRICO</small><h3>Tocadas recentemente</h3></div></header>
+            <ng-container *ngTemplateOutlet="trackList; context: { $implicit: recent, ctx: '' }"></ng-container>
+          }
+
+          @case ('search') {
+            @if (busy === 'search') { <div class="state"><span class="spin"></span>Procurando “{{ query }}”…</div> }
+            @if (results; as r) {
+              @if (r.artists[0]; as top) {
+                <div class="top">
+                  <div class="top-card" (click)="play(top.uri)">
+                    @if (top.image) { <img class="round" [src]="top.image" alt="" /> }
+                    <h3>{{ top.name }}</h3><small>ARTISTA</small>
+                    <span class="fab"><ion-icon name="play" aria-hidden="true"></ion-icon></span>
+                  </div>
+                  <div class="top-songs">
+                    <h4>Músicas</h4>
+                    <ng-container *ngTemplateOutlet="trackList; context: { $implicit: r.tracks.slice(0, 5), ctx: '', compact: true }"></ng-container>
+                  </div>
+                </div>
+              } @else {
+                <h4>Músicas</h4>
+                <ng-container *ngTemplateOutlet="trackList; context: { $implicit: r.tracks, ctx: '' }"></ng-container>
+              }
+              @if (r.artists.length > 1) {
+                <h4>Artistas</h4>
+                <div class="shelf">@for (a of r.artists; track a.id) { <div class="card" (click)="play(a.uri)"><div class="art round">@if (a.image) { <img [src]="a.image" alt="" loading="lazy" /> }<span class="fab"><ion-icon name="play" aria-hidden="true"></ion-icon></span></div><strong>{{ a.name }}</strong><small>Artista</small></div> }</div>
+              }
+              @if (r.albums.length) {
+                <h4>Álbuns</h4>
+                <div class="shelf">@for (a of r.albums; track a.id) { <div class="card" (click)="play(a.uri)"><div class="art">@if (a.image) { <img [src]="a.image" alt="" loading="lazy" /> }<span class="fab"><ion-icon name="play" aria-hidden="true"></ion-icon></span></div><strong>{{ a.name }}</strong><small>{{ a.artist }}</small></div> }</div>
+              }
+              @if (r.playlists.length) {
+                <h4>Playlists</h4>
+                <div class="shelf">@for (p of r.playlists; track p.id) { <div class="card" (click)="openPlaylist(p)"><div class="art">@if (p.image) { <img [src]="p.image" alt="" loading="lazy" /> }<span class="fab" (click)="$event.stopPropagation(); play(p.uri)"><ion-icon name="play" aria-hidden="true"></ion-icon></span></div><strong>{{ p.name }}</strong><small>{{ p.owner }}</small></div> }</div>
+              }
+              @if (!r.tracks.length && !r.artists.length && !r.albums.length && !r.playlists.length) { <div class="state">Nada encontrado para “{{ query }}”.</div> }
+            }
+          }
+        }
+      </section>
+
+      <!-- ---------- Tocando agora ---------- -->
+      <aside class="np">
+        @if (status?.playing; as p) {
+          <img class="np-cover" [src]="p.image" alt="" />
+          <div class="np-meta"><strong [title]="p.title">{{ p.title }}</strong><span [title]="p.artist">{{ p.artist }}</span></div>
+        } @else {
+          <div class="np-cover empty"><ion-icon name="musical-notes" aria-hidden="true"></ion-icon></div>
+          <div class="np-meta"><strong>Nada tocando</strong><span>Escolha algo para ouvir</span></div>
+        }
+        <div class="seek">
+          <span>{{ time(elapsed) }}</span>
+          <input type="range" min="0" max="1000" [value]="seekValue" [disabled]="!status?.playing" (input)="onSeekInput(+$any($event.target).value)" (change)="onSeekDone(+$any($event.target).value)" aria-label="Posição da música" />
+          <span>{{ time(status?.playing?.duration || 0) }}</span>
+        </div>
+        <div class="ctl-row">
+          <button type="button" class="ctl" [class.on]="status?.playing?.shuffle" aria-label="Aleatório" (click)="control('shuffle', !status?.playing?.shuffle)"><ion-icon name="shuffle" aria-hidden="true"></ion-icon></button>
+          <button type="button" class="ctl" aria-label="Anterior" (click)="control('previous')"><ion-icon name="play-skip-back" aria-hidden="true"></ion-icon></button>
+          <button type="button" class="ctl main" [attr.aria-label]="status?.playing?.isPlaying ? 'Pausar' : 'Tocar'" (click)="togglePlay()"><ion-icon [name]="status?.playing?.isPlaying ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+          <button type="button" class="ctl" aria-label="Próxima" (click)="control('next')"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon></button>
+          <button type="button" class="ctl" [class.on]="status?.playing?.repeat !== 'off' && status?.playing" aria-label="Repetir" (click)="cycleRepeat()"><ion-icon name="repeat" aria-hidden="true"></ion-icon>@if (status?.playing?.repeat === 'track') { <b class="one">1</b> }</button>
+        </div>
+        <div class="vol-row">
+          <ion-icon [name]="volume === 0 ? 'volume-mute' : volume < 50 ? 'volume-low' : 'volume-high'" aria-hidden="true"></ion-icon>
+          <input type="range" min="0" max="100" [value]="volume" (input)="onVolume(+$any($event.target).value)" aria-label="Volume" />
+          <button type="button" class="dev-btn" [class.on]="showDevices" (click)="showDevices = !showDevices" aria-label="Escolher aparelho"><ion-icon name="tv-outline" aria-hidden="true"></ion-icon></button>
+        </div>
+        @if (status?.device) { <p class="on-device"><ion-icon [name]="deviceIcon(status?.device?.type || '')" aria-hidden="true"></ion-icon>Tocando em <b>{{ status?.device?.name }}</b></p> }
+
+        @if (showDevices) {
+          <div class="devices">
+            <small>TOCAR EM</small>
+            @if (hub.spotifySdkSupported && hub.spotifyReady && !localActive) {
+              <button type="button" class="dev" (click)="playHere()"><ion-icon name="sparkles" aria-hidden="true"></ion-icon><span>Este aparelho (LUCKY)</span></button>
+            }
+            @for (d of status?.devices || []; track d.id) {
+              <button type="button" class="dev" [class.on]="d.active" [disabled]="d.active" (click)="transfer(d.id)"><ion-icon [name]="deviceIcon(d.type)" aria-hidden="true"></ion-icon><span>{{ d.name }}</span>@if (d.active) { <ion-icon class="eq" name="volume-medium" aria-hidden="true"></ion-icon> }</button>
+            } @empty { <p class="hint">Abra o Spotify no celular, PC ou TV para aparecer aqui.</p> }
+            @if (hub.spotifyError) { <p class="hint warn">{{ hub.spotifyError }}</p> }
+            @if (!hub.spotifySdkSupported) { <p class="hint">No navegador do celular o Spotify não toca aqui dentro (limite do Spotify): escolha um aparelho.</p> }
+          </div>
+        }
+
+        @if (queue.length) {
+          <div class="queue">
+            <small>A SEGUIR</small>
+            @for (t of queue.slice(0, 8); track $index) {
+              <div class="q-item">@if (t.image) { <img [src]="t.image" alt="" loading="lazy" /> }<span><strong>{{ t.title }}</strong><small>{{ t.artist }}</small></span></div>
+            }
+          </div>
+        }
+        @if (auth.isAdmin) { <button type="button" class="link" (click)="disconnect()">Desconectar Spotify</button> }
+      </aside>
+    </div>
+  }
+</div>
+
+<!-- lista de músicas (tabela) -->
+<ng-template #trackList let-tracks let-ctx="ctx" let-compact="compact">
+  <div class="tracks" [class.compact]="compact">
+    @for (t of tracks; track t.uri; let i = $index) {
+      <div class="tr" [class.current]="isCurrent(t.uri)" (dblclick)="play(t.uri, ctx, tracks)">
+        <button type="button" class="num" [attr.aria-label]="'Tocar ' + t.title" (click)="play(t.uri, ctx, tracks)">
+          <span class="n">@if (isCurrent(t.uri) && status?.playing?.isPlaying) { <ion-icon class="eq" name="volume-medium" aria-hidden="true"></ion-icon> } @else { {{ i + 1 }} }</span>
+          <ion-icon class="p" name="play" aria-hidden="true"></ion-icon>
+        </button>
+        @if (t.image) { <img [src]="t.image" alt="" loading="lazy" /> }
+        <span class="t-main"><strong>{{ t.title }}</strong><small>{{ t.artist }}</small></span>
+        @if (!compact) { <span class="t-album">{{ t.album }}</span> }
+        <span class="t-time">{{ time(t.duration) }}</span>
+      </div>
+    } @empty { <div class="state">Nenhuma música aqui.</div> }
+  </div>
+</ng-template>

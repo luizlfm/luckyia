@@ -1,0 +1,59 @@
+<div class="mp">
+  <aside class="panel">
+    <div class="seg">
+      <button type="button" [class.on]="provider === 'google'" (click)="setProvider('google')"><img src="https://cdn.simpleicons.org/googlemaps" alt="" />Google Maps</button>
+      <button type="button" [class.on]="provider === 'waze'" (click)="setProvider('waze')"><img src="https://cdn.simpleicons.org/waze/33ccff" alt="" />Trânsito (Waze)</button>
+    </div>
+
+    @if (provider === 'google') {
+      <form class="route" (ngSubmit)="go()">
+        <div class="dots" aria-hidden="true"><i class="a"></i><span></span><i class="b"></i></div>
+        <div class="fields">
+          <input name="origin" [(ngModel)]="origin" [placeholder]="locating ? 'Localizando…' : 'Minha localização'" autocomplete="off" />
+          <input name="destination" [(ngModel)]="destination" placeholder="Para onde?" autocomplete="off" />
+        </div>
+        <div class="side-btns">
+          <button type="button" aria-label="Usar minha localização" title="Minha localização" (click)="useHere()"><ion-icon name="locate" aria-hidden="true"></ion-icon></button>
+          <button type="button" aria-label="Inverter" title="Inverter" (click)="swap()"><ion-icon name="swap-vertical" aria-hidden="true"></ion-icon></button>
+        </div>
+        <button type="submit" class="go" [disabled]="!destination.trim()"><ion-icon name="navigate" aria-hidden="true"></ion-icon>Ver rota</button>
+      </form>
+
+      <div class="modes">
+        @for (m of modes; track m.id) { <button type="button" [class.on]="mode === m.id" (click)="setMode(m.id)" [attr.aria-label]="m.label" [title]="m.label"><ion-icon [name]="m.icon" aria-hidden="true"></ion-icon><span>{{ m.label }}</span></button> }
+      </div>
+      <label class="toggle"><input type="checkbox" [(ngModel)]="traffic" (ngModelChange)="render()" name="traffic" /><span></span>Mostrar trânsito</label>
+
+      @if (summary) { <div class="summary"><ion-icon name="time" aria-hidden="true"></ion-icon><span>{{ summary }}</span></div> }
+
+      <div class="places">
+        <div class="places-head"><small>LUGARES SALVOS</small>
+          @if (destination.trim() && !saving) { <button type="button" class="mini" (click)="saving = true"><ion-icon name="add" aria-hidden="true"></ion-icon>Salvar destino</button> }
+        </div>
+        @if (saving) {
+          <form class="save" (ngSubmit)="savePlace()">
+            <div class="icons">@for (i of placeIcons; track i) { <button type="button" [class.on]="newPlaceIcon === i" (click)="newPlaceIcon = i" [attr.aria-label]="i"><ion-icon [name]="i" aria-hidden="true"></ion-icon></button> }</div>
+            <div class="save-row"><input name="pname" [(ngModel)]="newPlaceName" placeholder="Nome (ex.: Casa, Trabalho)" maxlength="24" /><button type="submit" class="mini on" [disabled]="!newPlaceName.trim()">Salvar</button><button type="button" class="mini" (click)="saving = false">Cancelar</button></div>
+          </form>
+        }
+        @for (p of places; track p.name) {
+          <div class="place">
+            <button type="button" class="place-main" (click)="pick(p)"><span class="pi"><ion-icon [name]="p.icon" aria-hidden="true"></ion-icon></span><span><strong>{{ p.name }}</strong><small>{{ p.address }}</small></span></button>
+            <button type="button" class="rm" aria-label="Remover" (click)="removePlace(p)"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+          </div>
+        } @empty { @if (!saving) { <p class="hint">Busque um endereço e toque em “Salvar destino” para ter atalhos como Casa e Trabalho.</p> } }
+      </div>
+      <p class="hint">Por voz: “Lucky, mostra a rota até o shopping”.</p>
+    } @else {
+      <div class="waze-info">
+        <p>Mapa ao vivo do Waze: trânsito, acidentes, radares e alertas da comunidade perto de você.</p>
+        <button type="button" class="go" (click)="centerOnMe()"><ion-icon name="locate" aria-hidden="true"></ion-icon>{{ locating ? 'Localizando…' : 'Centralizar em mim' }}</button>
+        @if (!coords && !locating) { <p class="hint">Permita a localização no navegador para o mapa abrir onde você está.</p> }
+      </div>
+    }
+  </aside>
+
+  <section class="map">
+    @if (url) { <iframe [src]="url" title="Mapa" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allow="geolocation; fullscreen" allowfullscreen></iframe> }
+  </section>
+</div>

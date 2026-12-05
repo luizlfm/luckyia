@@ -1,0 +1,64 @@
+<div class="rd">
+  <!-- tocando agora -->
+  <section class="now" [class.live]="hub.radioPlaying">
+    <div class="disc">
+      @if (hub.station?.image && !brokenImg.has(hub.station!.id)) { <img [src]="hub.station!.image" alt="" (error)="brokenImg.add(hub.station!.id)" /> }
+      @else { <span [style.background]="'hsl(' + hue(hub.station?.name || 'FM') + ' 55% 38%)'">{{ initials(hub.station?.name || 'FM') }}</span> }
+    </div>
+    <div class="now-info">
+      <small>@if (hub.radioPlaying) { <i class="dot"></i>AO VIVO } @else if (hub.radioLoading) { CONECTANDO… } @else { RÁDIO }</small>
+      <strong>{{ hub.station?.name || 'Escolha uma rádio' }}</strong>
+      <span>{{ hub.station?.tags || 'Toque em uma rádio abaixo para ouvir' }}</span>
+      @if (hub.radioError) { <span class="err">{{ hub.radioError }}</span> }
+      <div class="eqbars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="now-ctl">
+      <button type="button" class="play" [disabled]="!hub.station" (click)="hub.toggleRadio()" [attr.aria-label]="hub.radioPlaying ? 'Pausar' : 'Tocar'">
+        @if (hub.radioLoading) { <span class="spin"></span> } @else { <ion-icon [name]="hub.radioPlaying ? 'pause' : 'play'" aria-hidden="true"></ion-icon> }
+      </button>
+      <button type="button" class="ic" [disabled]="!hub.station" (click)="hub.stopRadio()" aria-label="Parar"><ion-icon name="stop" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="ic" [class.fav]="hub.isFavorite(hub.station)" [disabled]="!hub.station" (click)="hub.toggleFavorite(hub.station!)" aria-label="Favoritar"><ion-icon [name]="hub.isFavorite(hub.station) ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon></button>
+      <label class="vol"><ion-icon name="volume-medium" aria-hidden="true"></ion-icon><input type="range" min="0" max="100" [value]="hub.radioVolume" (input)="hub.setRadioVolume(+$any($event.target).value)" aria-label="Volume" /></label>
+    </div>
+  </section>
+
+  <form class="search" (ngSubmit)="search()">
+    <ion-icon name="search" aria-hidden="true"></ion-icon>
+    <input name="q" [(ngModel)]="query" placeholder="Buscar rádio (ex.: Jovem Pan, Band FM, CBN)" autocomplete="off" />
+    <button type="submit" [disabled]="!query.trim()">Buscar</button>
+  </form>
+
+  <div class="chips">
+    @for (g of genres; track g.tag) { <button type="button" class="chip" [class.on]="genre === g.tag && !query" (click)="query = ''; load(g.tag)">{{ g.label }}</button> }
+  </div>
+
+  @if (hub.favorites.length) {
+    <h4><ion-icon name="heart" aria-hidden="true"></ion-icon>Favoritas</h4>
+    <div class="favs">
+      @for (s of hub.favorites; track s.id) {
+        <button type="button" class="fav-item" [class.on]="isCurrent(s)" (click)="tap(s)">
+          @if (s.image && !brokenImg.has(s.id)) { <img [src]="s.image" alt="" (error)="brokenImg.add(s.id)" /> } @else { <span class="logo" [style.background]="'hsl(' + hue(s.name) + ' 55% 38%)'">{{ initials(s.name) }}</span> }
+          <strong>{{ s.name }}</strong>
+        </button>
+      }
+    </div>
+  }
+
+  <h4><ion-icon name="radio" aria-hidden="true"></ion-icon>{{ query ? 'Resultados' : genreLabel }}</h4>
+  @if (error) { <p class="err-box">{{ error }}</p> }
+  @if (loading) {
+    <div class="grid">@for (i of [1,2,3,4,5,6,7,8,9,10,11,12]; track i) { <div class="st skel"><span class="logo"></span><i></i></div> }</div>
+  } @else {
+    <div class="grid">
+      @for (s of stations; track s.id) {
+        <div class="st" [class.on]="isCurrent(s)" (click)="tap(s)">
+          @if (s.image && !brokenImg.has(s.id)) { <img [src]="s.image" alt="" loading="lazy" (error)="brokenImg.add(s.id)" /> } @else { <span class="logo" [style.background]="'hsl(' + hue(s.name) + ' 55% 38%)'">{{ initials(s.name) }}</span> }
+          <div class="st-info"><strong>{{ s.name }}</strong><small>{{ s.tags || s.city || 'Rádio' }}</small></div>
+          <span class="st-play"><ion-icon [name]="isCurrent(s) && hub.radioPlaying ? 'pause' : 'play'" aria-hidden="true"></ion-icon></span>
+          <button type="button" class="st-fav" [class.fav]="hub.isFavorite(s)" (click)="$event.stopPropagation(); hub.toggleFavorite(s)" aria-label="Favoritar"><ion-icon [name]="hub.isFavorite(s) ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon></button>
+        </div>
+      } @empty { <p class="hint">Nenhuma rádio encontrada.</p> }
+    </div>
+  }
+  <p class="hint">A rádio continua tocando quando você muda de tela. Por voz: “Lucky, toca a rádio Jovem Pan”.</p>
+</div>

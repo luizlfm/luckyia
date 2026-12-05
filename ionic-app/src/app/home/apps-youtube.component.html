@@ -1,0 +1,99 @@
+<div class="yt" [class.theater]="theater && current">
+  <form class="bar" (ngSubmit)="search()">
+    <span class="yt-logo"><img src="https://cdn.simpleicons.org/youtube/ff0000" alt="" />YouTube</span>
+    <div class="q">
+      <input name="q" [(ngModel)]="query" placeholder="Pesquisar ou colar link do YouTube" autocomplete="off" />
+      <button type="submit" aria-label="Pesquisar"><ion-icon name="search" aria-hidden="true"></ion-icon></button>
+    </div>
+  </form>
+
+  @if (error) { <p class="msg err"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon><span>{{ error }}</span><button type="button" aria-label="Fechar" (click)="error = ''"><ion-icon name="close" aria-hidden="true"></ion-icon></button></p> }
+  @if (notice && !error) { <p class="msg ok"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon><span>{{ notice }}</span><button type="button" aria-label="Fechar" (click)="notice = ''"><ion-icon name="close" aria-hidden="true"></ion-icon></button></p> }
+
+  <div class="body">
+    <!-- ---------- player ---------- -->
+    @if (current && playerUrl) {
+      <section class="watch">
+        <div class="yt-player">
+          <iframe [src]="playerUrl" title="Player do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <div class="watch-info">
+          <div class="wi-text"><h3>{{ current.title }}</h3><span>{{ current.channel }}@if (current.views) { · {{ views(current.views) }} }</span></div>
+          <div class="wi-actions">
+            <button type="button" class="pill" (click)="playNext()"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon>Próximo</button>
+            <button type="button" class="pill" [class.on]="theater" (click)="theater = !theater"><ion-icon [name]="theater ? 'contract' : 'expand'" aria-hidden="true"></ion-icon>{{ theater ? 'Normal' : 'Cinema' }}</button>
+            <button type="button" class="pill" (click)="closePlayer()"><ion-icon name="close" aria-hidden="true"></ion-icon>Fechar</button>
+          </div>
+        </div>
+      </section>
+      @if (upNext.length) {
+        <aside class="next">
+          <small>A SEGUIR</small>
+          @for (v of upNext; track v.id) {
+            <button type="button" class="next-item" (click)="play(v)">
+              <span class="thumb sm"><img [src]="v.image" alt="" loading="lazy" />@if (v.duration) { <b>{{ duration(v.duration) }}</b> }</span>
+              <span class="ni-text"><strong>{{ v.title }}</strong><small>{{ v.channel }}</small></span>
+            </button>
+          }
+        </aside>
+      }
+    }
+
+    <!-- ---------- navegação ---------- -->
+    <section class="browse">
+      @if (configured) {
+        <div class="chips">
+          @for (c of categories; track c.id) { <button type="button" class="chip" [class.on]="category === c.id" (click)="loadTrending(c.id)">{{ c.label }}</button> }
+          @if (lastQuery) { <button type="button" class="chip on">“{{ lastQuery }}”</button> }
+        </div>
+      }
+
+      @if (configured === false) {
+        <div class="setup">
+          <h3><ion-icon name="key-outline" aria-hidden="true"></ion-icon>Ativar a busca do YouTube</h3>
+          <p>Já dá para assistir colando um link acima. Para pesquisar e ver os vídeos em alta, crie uma chave grátis do Google:</p>
+          @if (auth.isAdmin) {
+            <ol>
+              <li>Entre em <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">console.cloud.google.com</a> (crie um projeto “LUCKY” se pedir).</li>
+              <li>Toque em <b>Ativar</b> na <b>YouTube Data API v3</b>.</li>
+              <li>Vá em <b>Credenciais → Criar credenciais → Chave de API</b> e copie a chave (começa com “AIza”).</li>
+              <li>Recomendado: em <b>Restringir chave</b>, deixe só a YouTube Data API v3.</li>
+            </ol>
+            <form class="row" (ngSubmit)="saveKey()">
+              <input name="key" [(ngModel)]="apiKey" placeholder="Cole a chave aqui (AIza…)" autocomplete="off" spellcheck="false" />
+              <button type="submit" class="btn" [disabled]="busy === 'key' || apiKey.trim().length < 30">Salvar</button>
+            </form>
+            <p class="hint">É grátis: dá para umas 100 buscas por dia. A chave fica guardada cifrada no servidor do LUCKY.</p>
+          } @else { <p class="hint">Peça ao administrador para ativar.</p> }
+        </div>
+      }
+
+      @if (loading && !videos.length) {
+        <div class="grid">@for (i of [1,2,3,4,5,6,7,8]; track i) { <div class="vcard skel"><span class="thumb"></span><i></i><i class="short"></i></div> }</div>
+      } @else if (videos.length) {
+        <div class="grid">
+          @for (v of videos; track v.id) {
+            <button type="button" class="vcard" [class.current]="current?.id === v.id" (click)="play(v)">
+              <span class="thumb"><img [src]="v.image" alt="" loading="lazy" />@if (v.live) { <b class="live">AO VIVO</b> } @else if (v.duration) { <b>{{ duration(v.duration) }}</b> }<span class="play-ov"><ion-icon name="play" aria-hidden="true"></ion-icon></span></span>
+              <strong>{{ v.title }}</strong>
+              <small>{{ v.channel }}</small>
+              <small>{{ views(v.views) }}@if (v.views && v.published) { · }{{ ago(v.published) }}</small>
+            </button>
+          }
+        </div>
+        @if (next && lastQuery) { <button type="button" class="more" [disabled]="loading" (click)="more()">{{ loading ? 'Carregando…' : 'Mais vídeos' }}</button> }
+      } @else if (!loading && configured && lastQuery) {
+        <div class="state">Nada encontrado para “{{ lastQuery }}”.</div>
+      }
+
+      @if (history.length && !current) {
+        <div class="hist-head"><h4>Assistidos recentemente</h4><button type="button" class="link" (click)="clearHistory()">Limpar</button></div>
+        <div class="shelf">
+          @for (v of history; track v.id) {
+            <button type="button" class="vcard" (click)="play(v)"><span class="thumb"><img [src]="v.image" alt="" loading="lazy" /><span class="play-ov"><ion-icon name="play" aria-hidden="true"></ion-icon></span></span><strong>{{ v.title }}</strong><small>{{ v.channel }}</small></button>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

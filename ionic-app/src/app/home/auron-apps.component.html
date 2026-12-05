@@ -1,0 +1,30 @@
+<div class="apps">
+  <nav class="tabs" role="tablist" aria-label="Aplicativos">
+    @for (t of tabs; track t.id) {
+      <button type="button" role="tab" class="tab" [class.on]="hub.tab === t.id" [attr.aria-selected]="hub.tab === t.id" (click)="open(t.id)">
+        @if (t.logo && !brokenLogos.has(t.id)) { <img [src]="t.logo" alt="" (error)="brokenLogos.add(t.id)" /> }
+        @else { <ion-icon [name]="t.id === 'radios' ? 'radio' : t.id === 'mapas' ? 'map' : 'apps'" aria-hidden="true"></ion-icon> }
+        <span>{{ t.label }}</span>
+        @if (t.id === 'radios' && hub.radioPlaying) { <i class="live" aria-label="tocando"></i> }
+      </button>
+    }
+  </nav>
+
+  @if (showRadioBar) {
+    <div class="radio-bar">
+      <ion-icon name="radio" aria-hidden="true"></ion-icon>
+      <button type="button" class="rb-name" (click)="open('radios')"><small>RÁDIO AO VIVO</small><strong>{{ hub.station?.name }}</strong></button>
+      <button type="button" class="rb-btn" (click)="hub.toggleRadio()" [attr.aria-label]="hub.radioPlaying ? 'Pausar' : 'Tocar'"><ion-icon [name]="hub.radioPlaying ? 'pause' : 'play'" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="rb-btn" (click)="hub.stopRadio()" aria-label="Parar"><ion-icon name="stop" aria-hidden="true"></ion-icon></button>
+    </div>
+  }
+
+  <div class="body">
+    @switch (hub.tab) {
+      @case ('spotify') { <app-apps-spotify></app-apps-spotify> }
+      @case ('youtube') { <app-apps-youtube></app-apps-youtube> }
+      @case ('mapas') { <app-apps-maps></app-apps-maps> }
+      @case ('radios') { <app-apps-radio></app-apps-radio> }
+    }
+  </div>
+</div>

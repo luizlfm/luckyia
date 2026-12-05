@@ -15,6 +15,7 @@ import type { VoiceSettings } from './auron-voice-settings.component';
 import { ClimateEvent, validClimateReading } from './climate-reading';
 import { RainCondition, rainCondition, validRainReading } from './rain-reading';
 import { sessionToken, withToken } from './auth.service';
+import { MusicIntent, parseMusic } from './auron-music';
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'speaking' | 'alert';
 
@@ -555,7 +556,56 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     return this.kb.version;
   }
 
+  // ---------- Música (Spotify) ----------
+  /** Spotify conectado: só então "toca X" (sem dizer "música") vai para o Spotify em vez do som do Arduino. */
+  private spotifyConnected = false;
+
+  private async musicReply(intent: MusicIntent): Promise<Reply> {
+    if (intent.kind === 'screen') {
+      this.ui.send({ type: 'screen', id: 'apps' });
+      return { text: 'Abrindo os aplicativos.' };
+    }
+    if (!CLOUD) return { text: 'O Spotify só funciona na versão online do LUCKY.', ok: false };
+    const base = luckyBase();
+    this.bubble = 'Falando com o Spotify…';
+    this.changeDetector.detectChanges();
+    try {
+      if (intent.kind === 'now') {
+        const status = await firstValueFrom(this.http.get<{ connected: boolean; playing?: { title: string; artist: string; isPlaying: boolean } | null }>(`${base}/spotify/status`));
+        this.spotifyConnected = status.connected;
+        if (!status.connected) return { text: 'O Spotify ainda não está conectado. Conecte em Aplicativos.', ok: false };
+        const p = status.playing;
+        return p ? { text: `${p.isPlaying ? 'Está tocando' : 'Está pausado em'} ${p.title}, de ${p.artist}.`, ok: true } : { text: 'Nada tocando no Spotify agora.' };
+      }
+      if (intent.kind === 'play') {
+        const result = await firstValueFrom(this.http.post<{ playing: string }>(`${base}/spotify/play`, { query: intent.query, type: intent.type }));
+        this.spotifyConnected = true;
+        return { text: `Tocando ${result.playing}.`, ok: true, source: 'Spotify' };
+      }
+      if (intent.kind === 'volume') {
+        let value = intent.value;
+        if (value === undefined) {
+          const status = await firstValueFrom(this.http.get<{ device?: { volume: number | null } | null }>(`${base}/spotify/status`));
+          value = Math.max(0, Math.min(100, (status.device?.volume ?? 50) + (intent.delta ?? 0)));
+        }
+        await firstValueFrom(this.http.post(`${base}/spotify/control`, { action: 'volume', value }));
+        return { text: `Volume da música em ${value}%.`, ok: true };
+      }
+      await firstValueFrom(this.http.post(`${base}/spotify/control`, { action: intent.action }));
+      this.spotifyConnected = true;
+      const said = { play: 'Continuando a música.', pause: 'Música pausada.', next: 'Próxima música.', previous: 'Voltando a música.' } as const;
+      return { text: said[intent.action], ok: true };
+    } catch (error) {
+      const e = error as { error?: { error?: string }; status?: number };
+      if (e?.status === 409 && /Conecte|Configure|expirou/.test(e.error?.error ?? '')) this.spotifyConnected = false;
+      return { text: e?.error?.error ?? 'Não consegui falar com o Spotify agora.', ok: false };
+    }
+  }
+
   ngOnInit(): void {
+    if (CLOUD) {
+      this.http.get<{ connected: boolean }>(`${luckyBase()}/spotify/status`).subscribe({ next: (s) => { this.spotifyConnected = !!s?.connected; }, error: () => undefined });
+    }
     document.addEventListener('pointerdown', this.outsideListener, true);
     this.loadChat();
     this.loadPrefs();
@@ -680,6 +730,13 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     }
     // Qualquer outro pedido cancela a confirmação pendente.
     this.pending = null;
+
+    // Música (Spotify): "toca …", "pausa a música", "próxima", "volume da música 40"…
+    const music = parseMusic(text, this.spotifyConnected);
+    if (music) {
+      this.reply(await this.musicReply(music));
+      return;
+    }
 
     // Pergunta aberta do LUCKY ("quais deseja desligar?"): a resposta é dela.
     if (this.choice && this.choice.expires < Date.now()) this.choice = null;
