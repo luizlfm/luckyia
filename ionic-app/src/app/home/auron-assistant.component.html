@@ -1,4 +1,4 @@
-<section class="auron" [attr.data-mood]="mood">
+<section class="auron" [attr.data-mood]="mood" [attr.data-home-tab]="homeTab" (touchstart)="onSwipeStart($event)" (touchend)="onSwipeEnd($event)">
   @if (compact) {
     <!-- Barra compacta: LUCKY continua ativo em qualquer tela -->
     <div class="mini" [attr.data-mood]="mood">
@@ -16,7 +16,7 @@
           </div>
         </div>
       </button>
-      <button type="button" class="mini-talk" [attr.aria-expanded]="miniOpen" title="Ver as últimas mensagens" (click)="miniOpen = !miniOpen; scheduleMiniClose()">
+      <button type="button" class="mini-talk" [attr.aria-expanded]="miniOpen" title="Ver as últimas mensagens" (click)="toggleMini()">
         <small><i></i>{{ !isVoiceOwner ? 'Voz em outra aba · clique para usar aqui' : soundBlocked ? '🔇 Toque para ouvir o LUCKY' : stateLabel }}</small>
         <span>{{ interim ? '“' + interim + '…”' : bubble }}</span>
       </button>
@@ -31,7 +31,11 @@
       </button>
       @if (miniOpen) {
         <div class="mini-pop" role="dialog" aria-label="Últimas mensagens" (mouseenter)="miniHover = true" (mouseleave)="miniHover = false; scheduleMiniClose()">
-          @for (message of recentMessages; track message.id) {
+          <header class="pop-head">
+            <strong><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>Conversa</strong>
+            <button type="button" class="pop-close" aria-label="Fechar conversa" (click)="miniOpen = false"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+          </header>
+          @for (message of popMessages; track message.id) {
             <div class="mini-msg" [attr.data-from]="message.from">
               <p>{{ message.text }}</p>
               @if (message.card?.length) {
@@ -43,12 +47,21 @@
               }
             </div>
           }
+          <form class="pop-form" (ngSubmit)="send()">
+            <input name="popDraft" type="text" [(ngModel)]="draft" autocomplete="off" placeholder="Digite para o LUCKY…" aria-label="Mensagem para o LUCKY" />
+            <button type="submit" [disabled]="!draft.trim()" aria-label="Enviar"><ion-icon name="send" aria-hidden="true"></ion-icon></button>
+          </form>
           <button type="button" class="mini-open" (click)="navigate.emit('inicio'); miniOpen = false"><ion-icon name="expand-outline" aria-hidden="true"></ion-icon>Abrir conversa completa</button>
         </div>
       }
     </div>
   } @else {
   <!-- Sentidos do LUCKY: o que ele está percebendo agora -->
+  <!-- Celular: duas abas (LUCKY e Conversa); também troca deslizando o dedo -->
+  <nav class="home-tabs" role="tablist" aria-label="Início do LUCKY">
+    <button type="button" role="tab" [class.on]="homeTab === 'lucky'" [attr.aria-selected]="homeTab === 'lucky'" (click)="homeTab = 'lucky'"><ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>LUCKY</button>
+    <button type="button" role="tab" [class.on]="homeTab === 'chat'" [attr.aria-selected]="homeTab === 'chat'" (click)="openChatTab()"><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>Conversa</button>
+  </nav>
   <div class="senses" [class.few]="!arduinoLinked" aria-label="Sentidos do LUCKY">
     <button type="button" class="sense" data-tone="temp" (click)="send('Qual a temperatura?')">
       <ion-icon name="thermometer-outline" aria-hidden="true"></ion-icon>

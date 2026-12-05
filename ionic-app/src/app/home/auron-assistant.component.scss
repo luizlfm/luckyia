@@ -571,3 +571,61 @@
 
 /* ---------- Celular: barra do LUCKY com 90px de altura ---------- */
 @media (max-width: 760px) { .mini { height: 90px; } }
+
+/* ---------- Linhas de resultado: o rÛtulo quebra, o valor ("feito", "ok") nunca ---------- */
+.card li { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.card li span { white-space: normal; overflow-wrap: anywhere; }
+.card li strong { white-space: nowrap; overflow-wrap: normal; }
+
+/* ---------- InÌcio no celular: os ˙ltimos cards n„o ficam atr·s da barra do LUCKY ---------- */
+@media (max-width: 760px) {
+  .auron:has(.home-mini) { padding-bottom: 112px; }
+}
+
+/* ---------- In√≠cio no celular: abas LUCKY / Conversa ---------- */
+.home-tabs { display: none; }
+@media (max-width: 760px) {
+  .home-tabs {
+    display: flex; order: -10; gap: 6px; margin: 0 0 10px; padding: 4px;
+    border: 1px solid rgba(34, 211, 238, 0.28); border-radius: 14px; background: rgba(6, 16, 28, 0.85);
+  }
+  .home-tabs button {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 42px;
+    border: 0; border-radius: 10px; background: transparent; color: #9fb6c8; font-weight: 600; font-size: 0.92rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .home-tabs button ion-icon { font-size: 18px; }
+  .home-tabs button.on { background: rgba(34, 211, 238, 0.16); color: #e6fbff; box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45); }
+  .auron[data-home-tab='lucky'] .chat { display: none; }
+  .auron[data-home-tab='chat'] .senses { display: none; }
+  .auron[data-home-tab='chat'] .core { border: 0; background: none; box-shadow: none; padding: 0; min-height: 0; }
+  .auron[data-home-tab='chat'] .core > :not(.home-mini) { display: none !important; }
+}
+
+/* ---------- Celular: conversa da barra em tela cheia (abre s√≥ ao tocar, fecha no X) ---------- */
+.pop-head, .pop-form { display: none; }
+@media (max-width: 760px) {
+  .mini-pop {
+    position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; gap: 8px;
+    max-height: none; margin: 0; border: 0; border-radius: 0; animation: none;
+    padding: calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .pop-head {
+    position: sticky; top: calc(-10px - env(safe-area-inset-top)); z-index: 1; display: flex; align-items: center; justify-content: space-between;
+    margin: calc(-10px - env(safe-area-inset-top)) -12px 4px; padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+    border-bottom: 1px solid var(--a-line); background: #08131f;
+  }
+  .pop-head strong { display: flex; align-items: center; gap: 8px; color: #e6fbff; font-size: 1.05rem; }
+  .pop-head strong ion-icon { color: var(--a-cyan); font-size: 20px; }
+  .pop-close { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--a-line); border-radius: 12px; background: #0e1c2c; color: #fff; font-size: 22px; }
+  .mini-pop .mini-msg { flex-shrink: 0; align-self: flex-start; font-size: 0.95rem; }
+  .mini-pop .mini-msg[data-from='user'] { align-self: flex-end; }
+  .mini-pop .mini-open { display: none; }
+  .pop-form {
+    position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom)); display: flex; gap: 8px; margin: auto -12px calc(-10px - env(safe-area-inset-bottom));
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--a-line); background: #08131f;
+  }
+  .pop-form input { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border: 1px solid var(--a-line); border-radius: 23px; background: #0e1c2c; color: #fff; font-size: 16px; }
+  .pop-form button { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #0891b2; color: #fff; font-size: 18px; }
+  .pop-form button:disabled { opacity: 0.45; }
+}

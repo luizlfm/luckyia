@@ -194,7 +194,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
    */
   scheduleMiniClose(): void {
     clearTimeout(this.miniTimer);
-    if (!this.compact || !this.miniOpen) return;
+    if (!this.compact || !this.miniOpen || this.isMobile) return; // celular: tela cheia, só fecha no X
     this.miniTimer = setTimeout(() => this.zone.run(() => {
       const now = Date.now();
       const asking = (!!this.pending && this.pending.expires > now) || (!!this.lesson && this.lesson.expires > now) || (!!this.awaitingSteps && this.awaitingSteps.expires > now);
@@ -215,6 +215,23 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
       if (message.from === 'auron' || message.options?.length) return message.options?.length ? message.id : null;
     }
     return null;
+  }
+
+  /** Barra do LUCKY: no celular abre a conversa em tela cheia; no computador, a conversa curta. */
+  toggleMini(): void {
+    this.miniOpen = !this.miniOpen;
+    if (this.miniOpen && this.isMobile) {
+      setTimeout(() => {
+        const pop = this.hostElement.nativeElement.querySelector('.mini-pop') as HTMLElement | null;
+        if (pop) pop.scrollTop = pop.scrollHeight;
+      }, 30);
+    } else {
+      this.scheduleMiniClose();
+    }
+  }
+
+  get popMessages(): ChatMessage[] {
+    return this.isMobile ? this.messages.slice(-40) : this.messages.slice(-6);
   }
 
   get recentMessages(): ChatMessage[] {
@@ -394,8 +411,42 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
   /** Celular: atalhos ficam num menu suspenso (fechado até tocar). */
   quickOpen = false;
 
+  /** Início no celular: aba mostrada (LUCKY = robô, atalhos e sensores; Conversa = histórico). */
+  homeTab: 'lucky' | 'chat' = 'lucky';
+  private swipeX = 0;
+  private swipeY = 0;
+
+  openChatTab(): void {
+    this.homeTab = 'chat';
+    setTimeout(() => {
+      const history = this.hostElement.nativeElement.querySelector('.history') as HTMLElement | null;
+      if (history) history.scrollTop = history.scrollHeight;
+    }, 30);
+  }
+
+  onSwipeStart(event: TouchEvent): void {
+    if (this.compact) return;
+    this.swipeX = event.touches[0]?.clientX ?? 0;
+    this.swipeY = event.touches[0]?.clientY ?? 0;
+  }
+
+  /** Deslizar o dedo para a esquerda abre a Conversa; para a direita volta ao LUCKY. */
+  onSwipeEnd(event: TouchEvent): void {
+    if (this.compact || !this.isMobile) return;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - this.swipeX;
+    const dy = touch.clientY - this.swipeY;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > 50) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, .quick, .history .quick-replies')) return;
+    if (dx < 0 && this.homeTab === 'lucky') this.openChatTab();
+    else if (dx > 0 && this.homeTab === 'chat') this.homeTab = 'lucky';
+  }
+
   /** Barra do LUCKY (celular): leva até a conversa. */
   scrollToChat(): void {
+    if (this.isMobile) { this.openChatTab(); return; }
     this.hostElement.nativeElement.querySelector('.chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
