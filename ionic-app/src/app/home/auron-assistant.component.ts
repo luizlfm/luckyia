@@ -529,7 +529,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     // Cenas/comandos: carrega e acompanha as edições feitas na tela Automação.
     this.subscriptions.push(this.scenesService.file$.subscribe((file) => { this.scenesFile = file; this.changeDetector.detectChanges(); }));
     // Telas enviando um pedido (ex.: "aprenda o comando …"): abre a conversa curta e trata como digitado.
-    this.subscriptions.push(this.ui.prompt$.subscribe((text) => this.zone.run(() => { if (this.compact) this.miniOpen = true; this.send(text); })));
+    this.subscriptions.push(this.ui.prompt$.subscribe((text) => this.zone.run(() => { if (this.compact && !this.isMobile) this.miniOpen = true; this.send(text); })));
     // Telas pedindo para falar (ex.: confirmação de exclusão): fala e já escuta a resposta.
     this.subscriptions.push(this.ui.say$.subscribe((text) => this.zone.run(() => {
       this.stopSpeaking();
@@ -1559,7 +1559,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     if (this.expectAnswer && (!this.speakReplies || !this.isVoiceOwner)) this.listenForAnswer();
     // Pergunta com botões fora da tela Início: abre a conversa curta para responder.
     // Fora da tela Início: cada resposta nova reabre a conversa curta (fecha sozinha depois).
-    if (this.compact) { this.miniOpen = true; this.scheduleMiniClose(); }
+    if (this.compact && !this.isMobile) { this.miniOpen = true; this.scheduleMiniClose(); }
     this.say(this.prefs.short ? (reply.text.match(/^[^.!?]+[.!?]/)?.[0] ?? reply.text) : reply.text);
   }
 
@@ -3069,7 +3069,7 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
     this.messages = [...this.messages, { id: this.nextId++, from: 'event' as const, text: `${question} 🔔`, at: Date.now(), options: ['Sim, abrir', 'Não'] }].slice(-80);
     this.bubble = question;
     this.saveChat();
-    if (this.compact) this.miniOpen = true;
+    if (this.compact && !this.isMobile) this.miniOpen = true;
     if (this.atBottom) setTimeout(() => this.scrollToEnd(), 30); else this.unread++;
     this.expectAnswer = true;
     this.say(question);
