@@ -629,3 +629,8 @@
   .pop-form button { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #0891b2; color: #fff; font-size: 18px; }
   .pop-form button:disabled { opacity: 0.45; }
 }
+
+/* Tocar no robô grande liga/desliga o microfone */
+.presence { cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
+.presence:active .avatar { transform: scale(0.97); }
+

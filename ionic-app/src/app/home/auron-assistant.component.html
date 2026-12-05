@@ -130,7 +130,7 @@
         <span class="state-pill" [attr.data-mood]="mood"><i></i>{{ mood === 'listening' ? 'Ouvindo…' : mood === 'thinking' ? 'Pensando…' : mood === 'speaking' ? 'Falando…' : wakeMode ? 'Diga “Lucky”' : 'Pronto para conversar' }}</span>
       </header>
 
-      <div class="presence">
+      <div class="presence" role="button" tabindex="0" [attr.aria-label]="micActive ? 'Parar de ouvir' : 'Tocar no LUCKY para falar'" (click)="toggleListening()" (keydown.enter)="toggleListening()">
         <div class="avatar" aria-hidden="true" [style.--talk]="talk">
           <span class="halo h1"></span><span class="halo h2"></span><span class="halo h3"></span>
           <div class="head">
