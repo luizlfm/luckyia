@@ -41,11 +41,14 @@
           </div>
         </div>
         <div class="watch-info">
-          <div class="wi-text"><h3>{{ current.title }}</h3><span>{{ current.channel }}@if (current.views) { · {{ views(current.views) }} }</span></div>
+          <div class="wi-text"><h3>{{ current.title }}</h3></div>
+          <div class="wi-row">
+          <div class="channel"><span class="avatar">{{ (current.channel || 'Y').charAt(0).toUpperCase() }}</span><span><strong>{{ current.channel || 'YouTube' }}</strong><small>{{ views(current.views) }}@if (current.views && current.published) { · }{{ ago(current.published) }}</small></span></div>
           <div class="wi-actions">
             <button type="button" class="pill" (click)="playNext()"><ion-icon name="play-skip-forward" aria-hidden="true"></ion-icon>Próximo</button>
             <button type="button" class="pill" [class.on]="theater" (click)="theater = !theater"><ion-icon [name]="theater ? 'contract' : 'expand'" aria-hidden="true"></ion-icon>{{ theater ? 'Normal' : 'Cinema' }}</button>
             <button type="button" class="pill" (click)="closePlayer()"><ion-icon name="close" aria-hidden="true"></ion-icon>Fechar</button>
+          </div>
           </div>
         </div>
       </section>
@@ -55,7 +58,7 @@
           @for (v of upNext; track v.id) {
             <button type="button" class="next-item" (click)="play(v)">
               <span class="thumb sm"><img [src]="v.image" alt="" loading="lazy" />@if (v.duration) { <b>{{ duration(v.duration) }}</b> }</span>
-              <span class="ni-text"><strong>{{ v.title }}</strong><small>{{ v.channel }}</small></span>
+              <span class="ni-text"><strong>{{ v.title }}</strong><small>{{ v.channel }}</small>@if (v.views || v.published) { <small>{{ views(v.views) }}@if (v.views && v.published) { · }{{ ago(v.published) }}</small> }</span>
             </button>
           }
         </aside>
