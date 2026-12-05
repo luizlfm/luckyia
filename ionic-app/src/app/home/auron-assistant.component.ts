@@ -2626,6 +2626,8 @@ export class AuronAssistantComponent implements OnInit, OnDestroy {
         this.voiceProblem = '';
         this.bubble = 'Vou te ouvir pelo servidor do LUCKY. Toque no microfone e fale.';
         this.changeDetector.detectChanges();
+        // Se foi um toque no microfone, já começa a gravar (sem pedir outro toque).
+        if (!continuous) void this.recordOnce();
         return;
       }
       const message = messages[event.error];
