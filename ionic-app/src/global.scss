@@ -100,3 +100,18 @@
   app-auron-settings .m-select { display: none !important; }
   app-auron-settings .tabs { display: grid !important; }
 }
+
+/* ---------- Barras de rolagem do LUCKY: finas, escuras, arredondadas e sem setinhas ---------- */
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width: unset !important; scrollbar-color: unset !important; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: rgba(148, 170, 196, 0.28) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148, 170, 196, 0.5) padding-box; }
+  ::-webkit-scrollbar-thumb:active { background: rgba(34, 211, 238, 0.6) padding-box; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: rgba(148, 170, 196, 0.35) transparent; }
+}
