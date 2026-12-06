@@ -242,4 +242,11 @@ h3 ion-icon, h4 ion-icon { color: var(--sun); font-size: 1.3em; }
 .qs::-webkit-scrollbar { display: none; }
 .qs button { flex: none; white-space: nowrap; }
 .bot-body { min-height: 0; }
+/* resposta compacta: pergunta numa linha, resposta em até 2 linhas (rola se for maior) — nada corta o card */
+.bubble { padding: 4px 10px; font-size: clamp(0.74rem, 1.5cqh, 0.84rem); line-height: 1.3; }
+.bubble.you { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bubble.me { gap: 8px; }
+.bubble.me > span { max-height: 2.6em; overflow-y: auto; scrollbar-width: none; }
+.bubble.me > span::-webkit-scrollbar { display: none; }
+.bubble.me app-wx-icon { flex: none; }
 .talk { flex: none; }
