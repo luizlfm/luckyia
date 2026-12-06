@@ -67,7 +67,7 @@ try
         try { request = port.ReadByte(); }
         catch (TimeoutException)
         {
-            throw new InvalidOperationException("O Arduino não respondeu. Verifique a porta e o sketch auron_audio_usb.");
+            throw new InvalidOperationException("O Arduino não respondeu. Verifique a porta e o sketch lucky_audio_usb.");
         }
         if (request != 'R') continue;
         resampled.Read(floats, 0, floats.Length);

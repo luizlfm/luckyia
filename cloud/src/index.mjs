@@ -6,6 +6,7 @@ import { createKnowledge, createLlm } from './brain.mjs';
 import { createCameras } from './cameras.mjs';
 import { getJson, putJson } from './store.mjs';
 import { catalog, sanitizeVoice, DEFAULT_SAY } from './voice.mjs';
+import { fetchNews } from './news.mjs';
 import { createArduino } from './arduino.mjs';
 import { createSpotify } from './spotify.mjs';
 import { createYoutube } from './youtube.mjs';
@@ -65,12 +66,26 @@ async function route(request, env, ctx) {
 
   // Celular da ponte das câmeras: registra o endereço do túnel (chave própria, sem login).
   if (method === 'POST' && path === '/device/tunnel') {
-    const key = String(env.TUNNEL_KEY || '').trim();
+    // kind=pc: túnel do Monitor PC (chave própria do computador)
+    const isPc = url.searchParams.get('kind') === 'pc';
+    const key = String((isPc ? env.PC_KEY : env.TUNNEL_KEY) || '').trim();
     if (!key || String(request.headers.get('x-lucky-key') || '').trim() !== key) return json(401, { ok: false });
     const tunnelUrl = String(url.searchParams.get('url') || '');
+    if (isPc) {
+      if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(tunnelUrl)) return json(400, { ok: false });
+      await putJson(env, 'pc.tunnel', { url: tunnelUrl, at: Date.now() });
+      return json(200, { ok: true });
+    }
     if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(tunnelUrl)) return json(400, { ok: false, error: 'Endereço de túnel inválido' });
-    await putJson(env, 'cameras.tunnel', { url: tunnelUrl, at: Date.now() });
+    // kind=live: túnel da ponte de vídeo ao vivo do celular; sem kind: túnel direto até o DVR (fotos)
+    await putJson(env, url.searchParams.get('kind') === 'live' ? 'cameras.live' : 'cameras.tunnel', { url: tunnelUrl, at: Date.now() });
     return json(200, { ok: true });
+  }
+  // Ponte de vídeo do celular: busca os DVRs cadastrados (com senha) para ler o RTSP. Só com a chave da ponte.
+  if (method === 'GET' && path === '/device/sites') {
+    const key = String(env.TUNNEL_KEY || '').trim();
+    if (!key || String(request.headers.get('x-lucky-key') || '').trim() !== key) return json(401, { ok: false });
+    return json(200, { ok: true, sites: await createCameras(env).deviceSites() });
   }
   // Instalador do celular: só com o código de pareamento (vale 48 h).
   if (method === 'GET' && path === '/device/phone-setup') {
@@ -137,6 +152,26 @@ async function route(request, env, ctx) {
     return json(403, { ok: false, error: 'Só o administrador pode mudar isso.' });
   }
 
+  // Monitor PC de fora de casa: a nuvem repassa ao túnel da ponte do PC (com a chave do PC)
+  if (path === '/pc/stats' || path === '/pc/icon' || path === '/pc/action') {
+    if (path === '/pc/action' && (method !== 'POST' || user.role !== 'admin')) return json(403, { ok: false, error: 'Só o administrador usa o Controle Rápido.' });
+    const info = await getJson(env, 'pc.tunnel', null);
+    const key = String(env.PC_KEY || '').trim();
+    if (!key || !info?.url || Date.now() - info.at > 12 * 60000) return json(503, { ok: false, error: 'O PC está desligado ou a ponte do LUCKY não está aberta nele.' });
+    const target = `${info.url}${path}${path === '/pc/icon' ? `?v=2&n=${encodeURIComponent(url.searchParams.get('n') || '')}` : ''}`;
+    try {
+      const r = await fetch(target, {
+        method: method === 'POST' ? 'POST' : 'GET',
+        headers: { 'X-Lucky-Key': key, 'Content-Type': 'application/json' },
+        body: method === 'POST' ? JSON.stringify({ action: String((await body(request, 1024).catch(() => ({})))?.action || '') }) : undefined,
+        signal: AbortSignal.timeout(path === '/pc/action' ? 75000 : 8000),
+      });
+      return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': path === '/pc/icon' ? 'private, max-age=3600' : 'no-store' } });
+    } catch {
+      return json(504, { ok: false, error: 'O PC não respondeu.' });
+    }
+  }
+
   const tuya = createTuya(env);
   const knowledge = createKnowledge(env);
   const cameras = createCameras(env);
@@ -161,6 +196,12 @@ async function route(request, env, ctx) {
         return json(200, { last: view.last, events: view.events.filter((item) => item.seq > after) });
       }
       return json(404, { error: 'Use /reading, /health, /events ou /command' });
+    }
+
+    // ---------- Notícias (Google Notícias em português) ----------
+    if (method === 'GET' && path === '/news') {
+      try { return json(200, await fetchNews({ topic: url.searchParams.get('topic') || 'destaques', q: url.searchParams.get('q') || '', fresh: url.searchParams.has('fresh') })); }
+      catch (error) { return json(502, { ok: false, error: error.message || 'Notícias indisponíveis agora.' }); }
     }
 
     if (method === 'GET' && path === '/system/info') {
@@ -343,7 +384,7 @@ async function route(request, env, ctx) {
       if (method === 'GET') return json(200, { custom: list, defaults: DEFAULT_SAY });
       const input = await body(request, 4096);
       const word = String(input.word ?? '').trim().slice(0, 40);
-      if (word.length < 2) throw new Error('Palavra muito curta');
+      if (!word) throw new Error('Escreva a palavra');
       const say = String(input.say ?? '').trim().slice(0, 60);
       if (say) list[word] = say; else delete list[word];
       await putJson(env, 'tts.pronunciations', list);
@@ -483,8 +524,11 @@ function phoneScript(key, api, dvr) {
   return `#!/data/data/com.termux/files/usr/bin/sh
 # LUCKY — ponte das câmeras (túnel Cloudflare até o DVR)
 echo "LUCKY: instalando (pode demorar uns minutos)..."
-yes | pkg update >/dev/null 2>&1
+export DEBIAN_FRONTEND=noninteractive
+# atualiza tudo (não só a lista): curl novo com biblioteca SSL antiga quebra o aviso ao LUCKY
+yes | pkg upgrade -y -o Dpkg::Options::=--force-confnew >/dev/null 2>&1
 pkg install -y cloudflared curl termux-tools >/dev/null 2>&1 || { echo "Falhou a instalação. Confira a internet e rode de novo."; exit 1; }
+curl --version >/dev/null 2>&1 || { echo "O curl do Termux não abre. Rode: pkg upgrade -y  e tente de novo."; exit 1; }
 cat > ~/lucky-ponte.sh <<'EOF'
 #!/data/data/com.termux/files/usr/bin/sh
 KEY='${key}'

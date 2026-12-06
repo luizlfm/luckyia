@@ -1,4 +1,4 @@
-export const ADDRESS_KEY = 'auron.computerAddress';
+export const ADDRESS_KEY = 'lucky.computerAddress';
 export const DEFAULT_ADDRESS = '192.168.1.75';
 export const BRIDGE_PORT = 8765;
 
@@ -71,4 +71,51 @@ export const ARDUINO_ENABLED = true;
 export function needsServer(): boolean {
   if (CLOUD) return false;
   try { return window.location.protocol === 'https:' && !savedServer(); } catch { return false; }
+}
+
+/**
+ * Celular das câmeras: o celular antigo perto do DVR roda a ponte só de câmeras (porta 8767).
+ * De fora de casa o app chega nele pelo Tailscale (IP 100.x ou nome .ts.net). Vazio = câmeras pela nuvem/PC.
+ */
+export const CAMERA_BRIDGE_KEY = 'lucky.cameraBridge';
+export const PHONE_BRIDGE_PORT = 8767;
+
+/** Endereço como foi digitado (ex.: 100.101.102.103). */
+export function cameraBridgeAddress(): string {
+  try { return (localStorage.getItem(CAMERA_BRIDGE_KEY) || '').trim(); } catch { return ''; }
+}
+
+/** Só aceita IP ou nome de rede (com porta opcional); devolve o endereço limpo ou '' se inválido. */
+export function cleanCameraBridge(value: string): string {
+  const text = value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+  return /^[a-z0-9.-]+(:\d{1,5})?$/.test(text) ? text : '';
+}
+
+export function saveCameraBridge(value: string): void {
+  const clean = cleanCameraBridge(value);
+  try { clean ? localStorage.setItem(CAMERA_BRIDGE_KEY, clean) : localStorage.removeItem(CAMERA_BRIDGE_KEY); } catch { /* sem armazenamento */ }
+}
+
+/** URL da ponte do celular ('' quando não configurada). */
+export function cameraBridge(): string {
+  const address = cleanCameraBridge(cameraBridgeAddress());
+  if (!address) return '';
+  return `http://${address.includes(':') ? address : `${address}:${PHONE_BRIDGE_PORT}`}`;
+}
+
+/** De onde vem o vídeo das câmeras: celular das câmeras, se configurado; senão o servidor principal. */
+export function cameraBase(): string {
+  return cameraBridge() || luckyBase();
+}
+
+/**
+ * Ponte do PC (porta 8766) direto, sem passar pela nuvem: Monitor PC e Notícias.
+ * No próprio computador é 127.0.0.1; pelo celular no Wi-Fi é o IP do PC.
+ */
+export function pcBridge(): string {
+  // site na nuvem (https, de qualquer lugar): a nuvem repassa ao túnel da ponte do PC
+  try {
+    if (CLOUD && window.location.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) return CLOUD_API;
+  } catch { /* ok */ }
+  return `http://${savedAddress()}:8766`;
 }

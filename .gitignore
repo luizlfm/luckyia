@@ -25,7 +25,7 @@ bridge/models/*.onnx
 *.zip
 ionic-app/.git-antigo/
 
-# Segredos e dados locais (ficam em %APPDATA%\AURON, nunca no repositório)
+# Segredos e dados locais (ficam em %APPDATA%\LUCKY, nunca no repositório)
 .env
 *.env
 tuya.json

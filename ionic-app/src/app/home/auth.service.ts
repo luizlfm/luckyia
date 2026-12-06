@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, catchError, throwError } from 'rxjs';
-import { luckyBase } from './bridge-config';
+import { cameraBridge, luckyBase } from './bridge-config';
 
 export type Role = 'admin' | 'morador';
 export interface LuckyUser { id: string; login: string; name: string; role: Role; createdAt?: string }
@@ -21,7 +21,8 @@ export function withToken(url: string): string {
   return `${url}${url.includes('?') ? '&' : '?'}t=${encodeURIComponent(token)}`;
 }
 
-const isLuckyBridge = (url: string) => url.startsWith(luckyBase());
+/** Servidor do LUCKY ou celular das câmeras (o celular confere o mesmo login na nuvem). */
+const isLuckyBridge = (url: string) => url.startsWith(luckyBase()) || (!!cameraBridge() && url.startsWith(cameraBridge()));
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

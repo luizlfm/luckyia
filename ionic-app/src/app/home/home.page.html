@@ -1,6 +1,6 @@
 <ion-content [fullscreen]="true" [scrollY]="false">
   @if (auth.user) {
-  <div class="app-frame" [class.auron-compact]="tab !== 'inicio'" [class.arduino-off]="!connected">
+  <div class="app-frame" [class.lucky-compact]="tab !== 'inicio'" [class.arduino-off]="!connected">
   <header class="brand-header">
     <button class="menu-toggle" type="button" aria-label="Abrir menu" (click)="menuOpen = true"><ion-icon name="menu-outline" aria-hidden="true"></ion-icon></button>
     <div class="brand-lockup"><img src="assets/logo1.png" alt="LUCKY · Automação Inteligente" /></div>
@@ -12,7 +12,8 @@
     </div>
     @if (hub.hasMedia) {
       <button type="button" class="player-toggle" [class.on]="!hub.dockHidden" (click)="hub.toggleDock()" [attr.aria-label]="hub.dockHidden ? 'Mostrar o player' : 'Esconder o player'" [title]="hub.dockHidden ? 'Mostrar o player' : 'Esconder o player'">
-        <ion-icon name="musical-notes" aria-hidden="true"></ion-icon>
+        @if (playerLogo) { <img class="pt-logo" [src]="playerLogo" alt="" /> }
+        @else { <ion-icon [name]="playerIsRadio ? 'radio' : 'musical-notes'" [class.radio]="playerIsRadio" aria-hidden="true"></ion-icon> }
         <span>{{ hub.dockHidden ? 'Mostrar player' : 'Esconder player' }}</span>
         @if (hub.dockHidden && (hub.youtubePlaying || hub.radioPlaying || hub.spotifyNow?.isPlaying)) { <i class="dt-live" aria-hidden="true"></i> }
       </button>
@@ -49,21 +50,21 @@
       <main class="page-content">
         <div class="layout">
         <!-- LUCKY fica sempre ativo: tela cheia no "LUCKY IA", barra compacta no topo nas demais. -->
-        <div class="auron-host" [class.column]="tab === 'inicio'" [class.wide]="tab === 'inicio'" [class.compact]="tab !== 'inicio'">
-          <app-auron-assistant [compact]="tab !== 'inicio'" [arduinoLinked]="arduinoLinked" (navigate)="setTab($event)"></app-auron-assistant>
+        <div class="lucky-host" [class.column]="tab === 'inicio'" [class.wide]="tab === 'inicio'" [class.compact]="tab !== 'inicio'">
+          <app-lucky-assistant [compact]="tab !== 'inicio'" [arduinoLinked]="arduinoLinked" (navigate)="setTab($event)"></app-lucky-assistant>
         </div>
         @if (tab === 'inicio') {
         <!-- conteúdo é o próprio LUCKY acima -->
         } @else if (tab === 'automacao') {
-        <div class="column wide"><app-auron-automation (navigate)="setTab($event)"></app-auron-automation></div>
+        <div class="column wide"><app-lucky-automation (navigate)="setTab($event)"></app-lucky-automation></div>
         } @else if (tab === 'apps') {
-        <div class="column wide"><app-auron-apps></app-auron-apps></div>
+        <div class="column wide"><app-lucky-apps></app-lucky-apps></div>
         } @else if (tab === 'cameras') {
         <div class="column wide"><app-camera-monitor></app-camera-monitor></div>
         } @else if (tab === 'system') {
-        <div class="column wide"><app-auron-devices (navigate)="setTab($event)"></app-auron-devices></div>
+        <div class="column wide"><app-lucky-devices (navigate)="setTab($event)"></app-lucky-devices></div>
         } @else if (tab === 'aprendizado') {
-        <div class="column wide"><app-auron-learning (navigate)="setTab($event)"></app-auron-learning></div>
+        <div class="column wide"><app-lucky-learning (navigate)="setTab($event)"></app-lucky-learning></div>
         } @else if (tab === 'painel') {
         <div class="column wide"><app-dashboard (open)="setTab($event)"></app-dashboard></div>
         } @else if (tab === 'lcd') {
@@ -82,9 +83,9 @@
         } @else if (tab === 'chuva') {
         <div class="column wide"><app-rain></app-rain></div>
         } @else if (tab === 'sobre') {
-        <div class="column wide"><app-auron-about (navigate)="setTab($any($event))"></app-auron-about></div>
+        <div class="column wide"><app-lucky-about (navigate)="setTab($any($event))"></app-lucky-about></div>
         } @else if (tab === 'sensor') {
-        <div class="column wide"><app-auron-settings [arduinoConnected]="connected" [arduinoStatus]="statusMessage" (toggleArduino)="toggleConnection()"></app-auron-settings></div>
+        <div class="column wide"><app-lucky-settings [arduinoConnected]="connected" [arduinoStatus]="statusMessage" (toggleArduino)="toggleConnection()"></app-lucky-settings></div>
         } @else {
         <div class="column">
         <section class="connection panel" aria-labelledby="connection-title">
@@ -192,6 +193,6 @@
   } @else if (auth.checking) {
   <div class="auth-splash"><img src="assets/logo1.png" alt="LUCKY" /><span class="auth-spin" aria-hidden="true"></span></div>
   } @else {
-  <app-auron-login></app-auron-login>
+  <app-lucky-login></app-lucky-login>
   }
 </ion-content>

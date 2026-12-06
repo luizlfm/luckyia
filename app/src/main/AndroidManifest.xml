@@ -3,9 +3,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="AURON"
-        android:icon="@drawable/auron_icon"
-        android:roundIcon="@drawable/auron_icon"
+        android:label="LUCKY"
+        android:icon="@drawable/lucky_icon"
+        android:roundIcon="@drawable/lucky_icon"
         android:usesCleartextTraffic="true"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

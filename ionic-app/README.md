@@ -1,4 +1,4 @@
-# AURON — Ionic + Angular
+# LUCKY — Ionic + Angular
 
 App híbrido em Ionic com Angular. A versão atual mostra a distância do HC-SR04 e consulta a ponte serial executada no computador.
 
@@ -16,15 +16,15 @@ Abra `http://localhost:8100` no computador para acompanhar a interface. Para abr
 ## Testar com o Arduino
 
 1. Com o Arduino desligado do USB, conecte o HC-SR04: `VCC → 5V`, `GND → GND`, `Trig → D7` e `Echo → D8`.
-2. No Arduino IDE, selecione **Arduino Uno** e a porta da placa e grave `../arduino/auron_ultrasonic/auron_ultrasonic.ino` a 9600 baud. Feche o Monitor Serial após a gravação.
-3. Na raiz `ArduinoIAAndroid`, execute `powershell -ExecutionPolicy Bypass -File .\bridge\auron-bridge.ps1 -SerialPort COM5`, substituindo `COM5` se necessário.
-4. Mantenha o celular e o computador na mesma rede Wi-Fi. Digite no AURON o IP mostrado pela ponte e toque em **Conectar**.
+2. No Arduino IDE, selecione **Arduino Uno** e a porta da placa e grave `../arduino/lucky_ultrasonic/lucky_ultrasonic.ino` a 9600 baud. Feche o Monitor Serial após a gravação.
+3. Na raiz `ArduinoIAAndroid`, execute `powershell -ExecutionPolicy Bypass -File .\bridge\lucky-bridge.ps1 -SerialPort COM5`, substituindo `COM5` se necessário.
+4. Mantenha o celular e o computador na mesma rede Wi-Fi. Digite no LUCKY o IP mostrado pela ponte e toque em **Conectar**.
 
 A ponte não tem autenticação. Use-a somente em uma rede local confiável; não abra portas no roteador nem a exponha à internet. Para interromper a ponte, pressione `Ctrl+C`.
 
 ## Temperatura e umidade com DHT11
 
-Para usar o DHT11 junto com RFID, servo e HC-SR04, grave o sketch `../arduino/auron_central/auron_central.ino` no Uno e mantenha a ponte aberta. O sketch requer as bibliotecas Arduino **DHT sensor library** e **Adafruit Unified Sensor**, além de MFRC522 e Servo.
+Para usar o DHT11 junto com RFID, servo e HC-SR04, grave o sketch `../arduino/lucky_central/lucky_central.ino` no Uno e mantenha a ponte aberta. O sketch requer as bibliotecas Arduino **DHT sensor library** e **Adafruit Unified Sensor**, além de MFRC522 e Servo.
 
 Com o USB desligado, olhe o DHT11 de quatro pinos pela frente com grade e pinos para baixo. Da esquerda para a direita: `1 → 5V`, `2 → D7`, `3 → sem ligação` e `4 → GND`. Ligue um resistor de 10 kΩ entre os pinos 1 e 2. A aba **Temperatura** contém o desenho e mostra temperatura e umidade a cada aproximadamente três segundos. Não conecte 12 V ao DHT11 nem aos pinos do Arduino.
 
@@ -38,7 +38,7 @@ Após gravar o sketch central atualizado, a aba **Chuva** mostra o valor analóg
 
 ## Áudio experimental pelo USB
 
-Os arquivos `../audio-usb/` e `../arduino/auron_audio_usb/` são um protótipo separado do sketch central. A captura no PC e a transmissão ao Arduino ainda não foram validadas: neste computador a política de Controle de Aplicativo bloqueou a execução do programa de captura. Não grave o sketch experimental nem conecte o amplificador ao D3 com base no esquema P2 da aba **Som do PC**. A liberação deve ser resolvida pela administração da política antes de novos testes.
+Os arquivos `../audio-usb/` e `../arduino/lucky_audio_usb/` são um protótipo separado do sketch central. A captura no PC e a transmissão ao Arduino ainda não foram validadas: neste computador a política de Controle de Aplicativo bloqueou a execução do programa de captura. Não grave o sketch experimental nem conecte o amplificador ao D3 com base no esquema P2 da aba **Som do PC**. A liberação deve ser resolvida pela administração da política antes de novos testes.
 
 ## Android
 

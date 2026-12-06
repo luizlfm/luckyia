@@ -3,8 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, timer } from 'rxjs';
 import { ADDRESS_KEY, ARDUINO_ENABLED, DEFAULT_ADDRESS, savedAddress, arduinoBase } from './bridge-config';
-import { AuronUiService } from './auron-ui.service';
-import { SCREENS } from './auron-scenes';
+import { LuckyUiService } from './lucky-ui.service';
+import { SCREENS } from './lucky-scenes';
 import { AuthService } from './auth.service';
 
 interface SensorReading {
@@ -34,7 +34,7 @@ export class HomePage implements OnInit, OnDestroy {
   distance: number | null = null;
   lastUpdate: Date | null = null;
   private polling?: Subscription;
-  readonly ui = inject(AuronUiService);
+  readonly ui = inject(LuckyUiService);
   /** Texto digitado na barra do LUCKY do topo (tela Início). */
   quickText = '';
   sendQuick(): void { const text = this.quickText.trim(); if (!text) return; this.quickText = ''; this.ui.prompt(text); }
@@ -78,6 +78,19 @@ export class HomePage implements OnInit, OnDestroy {
       else if (command.type === 'screen' && HomePage.TABS.includes(command.id as HomeTab)) this.setTab(command.id as HomeTab);
       this.changeDetector.detectChanges();
     });
+  }
+
+  /** Logo do player que está tocando (ou o último usado) para o botão do topo. */
+  get playerLogo(): string {
+    const h = this.hub;
+    const src = h.youtubePlaying ? 'youtube' : h.radioPlaying || h.radioLoading ? 'radio' : h.spotifyNow?.isPlaying ? 'spotify'
+      : h.lastSource ?? (h.youtubeLoaded ? 'youtube' : h.station ? 'radio' : h.spotifyNow ? 'spotify' : '');
+    return ({ youtube: 'https://cdn.simpleicons.org/youtube/ff0000', spotify: 'https://cdn.simpleicons.org/spotify/1ed760', radio: '' } as Record<string, string>)[src] ?? '';
+  }
+
+  get playerIsRadio(): boolean {
+    const h = this.hub;
+    return !h.youtubePlaying && !h.spotifyNow?.isPlaying && (h.radioPlaying || h.radioLoading || (h.lastSource === 'radio' && !!h.station));
   }
 
   get title(): string {

@@ -1,17 +1,18 @@
 // Diagnóstico: captura 1 quadro de cada canal e lista tudo que o modelo detecta
 // (sem filtro de movimento). Uso: node bridge/diagnostico-deteccao.mjs [canais...]
+import './lucky-data-dir.mjs';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import ort from 'onnxruntime-node';
-import { decode, toTensorData, MODEL_PATH, INPUT, FRAME_W, FRAME_H } from './auron-vision.mjs';
+import { decode, toTensorData, MODEL_PATH, INPUT, FRAME_W, FRAME_H } from './lucky-vision.mjs';
 
 // Câmeras pelo número global (vaga do local × 100 + canal), ex.: 3 ou 103.
-const configFile = path.join(process.env.APPDATA, 'AURON', 'camera-connection.json');
+const configFile = path.join(process.env.APPDATA, 'LUCKY', 'camera-connection.json');
 const raw = JSON.parse(readFileSync(configFile, 'utf8'));
 const sites = Array.isArray(raw.sites) ? raw.sites : [{ ...raw, slot: 0, rtspPort: 554 }];
 const decrypt = (cipher) => spawnSync('powershell.exe', ['-NoProfile', '-Command', '$c=[Console]::In.ReadToEnd().Trim();$p=ConvertTo-SecureString $c;[System.Net.NetworkCredential]::new("",$p).Password'], { input: cipher, encoding: 'utf8' }).stdout.trim();
-const ffmpeg = process.env.AURON_FFMPEG;
+const ffmpeg = process.env.LUCKY_FFMPEG;
 const requested = process.argv.slice(2).map(Number).filter(Boolean);
 const all = sites.flatMap((site) => Array.from({ length: site.channelCount }, (_, i) => site.slot * 100 + i + 1));
 const session = await ort.InferenceSession.create(MODEL_PATH);

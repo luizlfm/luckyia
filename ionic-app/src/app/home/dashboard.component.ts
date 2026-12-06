@@ -20,7 +20,7 @@ export type DashboardTarget = 'rfid' | 'sensor' | 'servo' | 'lcd' | 'esp' | 'tem
 
 type DeviceKey = 'distance' | 'rfid' | 'door' | 'output';
 
-const STORAGE_KEY = 'auron.devices';
+const STORAGE_KEY = 'lucky.devices';
 const DEVICE_NAMES: Record<DeviceKey, string> = {
   distance: 'Sensor de distância',
   rfid: 'Leitor RFID',
@@ -236,7 +236,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.http.get(`${this.base}/reconnect`, { timeout: 4000 }).subscribe({
       next: done,
       error: () => {
-        this.add('Ponte sem resposta: confira se o auron-bridge está rodando no PC', 'info');
+        this.add('Ponte sem resposta: confira se o lucky-bridge está rodando no PC', 'info');
         done();
       },
     });

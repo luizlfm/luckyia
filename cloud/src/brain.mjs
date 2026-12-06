@@ -11,7 +11,7 @@ export const MODELS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.
 function normalize(text) {
   return String(text).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
-const STOP = new Set(['o', 'a', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'e', 'que', 'qual', 'quais', 'eh', 'um', 'uma', 'me', 'minha', 'meu', 'para', 'pra', 'por', 'em', 'no', 'na', 'nos', 'nas', 'se', 'como', 'quem', 'quando', 'onde', 'auron', 'lucky', 'voce', 'sabe', 'diga', 'fale', 'sobre', 'esta', 'sao', 'foi', 'tem', 'ha']);
+const STOP = new Set(['o', 'a', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'e', 'que', 'qual', 'quais', 'eh', 'um', 'uma', 'me', 'minha', 'meu', 'para', 'pra', 'por', 'em', 'no', 'na', 'nos', 'nas', 'se', 'como', 'quem', 'quando', 'onde', 'lucky', 'lucky', 'voce', 'sabe', 'diga', 'fale', 'sobre', 'esta', 'sao', 'foi', 'tem', 'ha']);
 const keywords = (text) => normalize(text).split(' ').filter((word) => word.length > 1 && !STOP.has(word));
 function similarity(a, b) {
   const x = new Set(keywords(a));
@@ -94,7 +94,7 @@ export function createKnowledge(env) {
 
   async function wikipedia(text) {
     const subject = normalize(text)
-      .replace(/^((auron|lucky) )?(me )?(diga|fale|explique|pesquise|procure|busque|pesquisa|procura|busca)( sobre| o que e| quem e| quem foi)?\s*/, '')
+      .replace(/^((lucky|lucky) )?(me )?(diga|fale|explique|pesquise|procure|busque|pesquisa|procura|busca)( sobre| o que e| quem e| quem foi)?\s*/, '')
       .replace(/^(o que (e|sao|significa)|quem (e|foi|sao|eram)|qual (e|foi) (o|a)|onde fica|quando foi|o que foi|me explica)\s+/, '')
       .replace(/^(o|a|os|as|um|uma)\s+/, '')
       .replace(/\b(na internet|no google|na wikipedia)\b/g, '')
@@ -154,7 +154,7 @@ export function createKnowledge(env) {
       return {
         text,
         source: road ? 'OpenStreetMap · OSRM' : 'Open-Meteo',
-        map: { from, to, path: road?.path ?? [[from.lat, from.lon], [to.lat, to.lon]], roadKm: road ? Math.round(road.km) : null, straightKm: Math.round(straightKm), minutes: road ? Math.round(road.minutes) : null },
+        map: { from, to, path: road?.path ?? [[from.lat, from.lon], [to.lat, to.lon]], roadKm: road ? Math.round(road.km) : null, km: road ? Math.round(road.km * 10) / 10 : null, straightKm: Math.round(straightKm), minutes: road ? Math.round(road.minutes) : null },
       };
     },
     async learn(question, answer) {

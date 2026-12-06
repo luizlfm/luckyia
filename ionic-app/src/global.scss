@@ -85,20 +85,20 @@
   .m-select::after { content: ''; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border-right: 2px solid #22d3ee; border-bottom: 2px solid #22d3ee; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
   .m-select select { flex: 1; min-width: 0; height: 100%; padding-right: 22px; border: 0; outline: 0; background: transparent; color: inherit; font: 600 0.9rem 'DM Sans', sans-serif; appearance: none; -webkit-appearance: none; color-scheme: dark; }
   .m-select select option { background: #0b1828; color: #e6f1fb; }
-  app-auron-devices .filters,
-  app-auron-automation .group-chips,
-  app-auron-settings .tabs,
-  app-auron-learning .page-tabs > button[role='tab'] { display: none !important; }
+  app-lucky-devices .filters,
+  app-lucky-automation .group-chips,
+  app-lucky-settings .tabs,
+  app-lucky-learning .page-tabs > button[role='tab'] { display: none !important; }
 }
 @media (max-width: 760px) {
   /* LUCKY IA: abas com ícone (sem select) */
-  app-auron-learning .m-select { display: none !important; }
-  app-auron-learning .page-tabs > button[role='tab'] { display: flex !important; }
+  app-lucky-learning .m-select { display: none !important; }
+  app-lucky-learning .page-tabs > button[role='tab'] { display: flex !important; }
 }
 @media (max-width: 760px) {
   /* Configurações: abas com ícone (sem select) */
-  app-auron-settings .m-select { display: none !important; }
-  app-auron-settings .tabs { display: grid !important; }
+  app-lucky-settings .m-select { display: none !important; }
+  app-lucky-settings .tabs { display: grid !important; }
 }
 
 /* ---------- Barras de rolagem do LUCKY: finas, escuras, arredondadas e sem setinhas ---------- */
@@ -115,3 +115,11 @@
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: rgba(148, 170, 196, 0.35) transparent; }
 }
+
+/* iPhone/iPad: nao aumentar o texto sozinho ao girar a tela */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+
+/* tablets de toque (iPad, Surface): textos ~10% maiores; computador com mouse nao muda */
+@media (min-width: 761px) and (pointer: coarse) { html { font-size: 17.5px; } }
+

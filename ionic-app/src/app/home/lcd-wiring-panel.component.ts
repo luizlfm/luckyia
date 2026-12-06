@@ -15,7 +15,7 @@ import {
   validateWiring,
 } from './lcd-wiring';
 
-const STORAGE_KEY = 'auron.lcdWiring.v3';
+const STORAGE_KEY = 'lucky.lcdWiring.v3';
 const DESKTOP_QUERY = '(min-width: 900px)';
 const AUTO_PINS = new Set([4, 6, 11, 12, 13, 14]);
 
@@ -108,7 +108,7 @@ export class LcdWiringPanelComponent implements OnDestroy {
       }
 
       if (!finished) {
-        this.autoMessage = 'O Arduino não respondeu. Confira a ponte e o sketch auron_teste_lcd.';
+        this.autoMessage = 'O Arduino não respondeu. Confira a ponte e o sketch lucky_teste_lcd.';
         return;
       }
 

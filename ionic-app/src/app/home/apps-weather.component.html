@@ -1,0 +1,182 @@
+<div class="wt">
+  <!-- busca de cidade -->
+  <div class="top">
+    <div class="search">
+      <ion-icon name="search" aria-hidden="true"></ion-icon>
+      <input [(ngModel)]="query" (ngModelChange)="onSearch()" placeholder="Digite uma cidade ou use sua localização…" autocomplete="off" aria-label="Buscar cidade" />
+      @if (results.length) {
+        <ul class="res">
+          @for (r of results; track r.lat + ',' + r.lon) {
+            <li><button type="button" (click)="choose(r)"><ion-icon name="location-outline" aria-hidden="true"></ion-icon><span><strong>{{ r.name }}</strong><small>{{ r.region }}</small></span></button></li>
+          }
+        </ul>
+      }
+    </div>
+    <button type="button" class="act" [class.on]="place?.here" [disabled]="locating" (click)="useHere()"><ion-icon name="locate" [class.spin]="locating" aria-hidden="true"></ion-icon>{{ locating ? 'Localizando…' : 'Minha localização' }}</button>
+    <button type="button" class="act" [disabled]="!now" (click)="speak()"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon>Ouvir previsão</button>
+  </div>
+
+  @if (now && days.length) {
+    <div class="row1">
+      <!-- ===== agora ===== -->
+      <section class="card hero" [attr.data-sky]="sky(now)">
+        @if (sky(now) === 'rain' || sky(now) === 'drizzle' || sky(now) === 'storm') {
+          <div class="fx-rain" aria-hidden="true">@for (d of drops; track $index) { <i [style.left.%]="d.x" [style.animation-delay.ms]="d.delay" [style.animation-duration.ms]="d.dur"></i> }</div>
+        }
+        @if (sky(now) === 'sun' || sky(now) === 'partly' || sky(now) === 'mostly') { <div class="fx-sun" aria-hidden="true"></div> }
+        @if (sky(now) === 'storm') { <div class="fx-flash" aria-hidden="true"></div> }
+
+        <div class="hero-main">
+          <div class="place"><ion-icon name="location" aria-hidden="true"></ion-icon>{{ placeTitle }}</div>
+          <div class="now">
+            <app-wx-icon class="big-icon" [kind]="sky(now)" [size]="150"></app-wx-icon>
+            <div class="now-txt">
+              <div class="temp"><strong>{{ round(now.temp) }}</strong><em>°C</em></div>
+              <b>{{ label(now.code, now.isDay) }}</b>
+              <span>Sensação térmica: {{ round(now.feels) }}°C</span>
+            </div>
+          </div>
+          <div class="hero-foot">
+            @if (aqi !== null) {
+              <div class="pill" [attr.data-level]="aqiLevel(aqi)"><app-wx-icon name="Herb" [size]="32"></app-wx-icon><span><small>Qualidade do Ar</small><b>{{ aqiText(aqi) }}</b></span></div>
+              <i class="sep"></i>
+            }
+            <div class="pill uv"><app-wx-icon name="Sun" [size]="32"></app-wx-icon><span><small>Índice UV</small><b>{{ round(now.uv) }} - {{ uvText(now.uv) }}</b></span></div>
+          </div>
+        </div>
+        <div class="hero-side">
+          <div><app-wx-icon name="Thermometer" [size]="38"></app-wx-icon><span><b>Máx.: {{ round(days[0].max) }}°C</b><b class="min">Mín.: {{ round(days[0].min) }}°C</b></span></div>
+          <div><app-wx-icon name="Droplet" [size]="38"></app-wx-icon><span><small>Umidade</small><b>{{ now.humidity }}%</b></span></div>
+          <div><app-wx-icon name="Dashing away" [size]="38"></app-wx-icon><span><small>Vento</small><b>{{ round(now.wind) }} km/h</b></span></div>
+          <div><app-wx-icon name="Eye" [size]="38"></app-wx-icon><span><small>Visibilidade</small><b>{{ visibility(now.visibility) }}</b></span></div>
+        </div>
+      </section>
+
+      <!-- ===== 7 dias ===== -->
+      <section class="card week">
+        <div class="card-h">
+          <h3><app-wx-icon name="Spiral calendar" [size]="26"></app-wx-icon>Próximos 7 dias</h3>
+          <button type="button" class="link-more" (click)="full = !full">{{ full ? 'Ver menos' : 'Ver previsão completa' }}<ion-icon [name]="full ? 'chevron-up' : 'arrow-forward'" aria-hidden="true"></ion-icon></button>
+        </div>
+        @if (full) {
+          <div class="full">
+            @for (d of days; track d.at; let i = $index) {
+              <div class="full-row">
+                <b>{{ dayName(d.at, i) }}</b>
+                <app-wx-icon [kind]="kind(d.code)" [size]="28"></app-wx-icon>
+                <span class="fl">{{ label(d.code) }}</span>
+                <span>{{ round(d.min) }}° / {{ round(d.max) }}°</span>
+                <span class="r"><ion-icon name="water" aria-hidden="true"></ion-icon>{{ d.rain }}% · {{ d.rainMm | number: '1.0-1' }} mm</span>
+                <span>{{ round(d.wind) }} km/h</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="days">
+            @for (d of days; track d.at; let i = $index) {
+              <button type="button" class="day" [class.on]="selected === i" (click)="selected = i" [attr.aria-pressed]="selected === i" [title]="label(d.code)">
+                <span class="dn">{{ dayName(d.at, i) }}</span>
+                <app-wx-icon [kind]="kind(d.code)" [size]="64"></app-wx-icon>
+                <strong>{{ round(d.max) }}°</strong>
+                <span class="lo">{{ round(d.min) }}°</span>
+                <span class="dr"><ion-icon name="water" aria-hidden="true"></ion-icon>{{ d.rain }}%</span>
+              </button>
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    <!-- ===== 24 horas ===== -->
+    <section class="card hours">
+      <h3><app-wx-icon name="Alarm clock" [size]="26"></app-wx-icon>Próximas 24 horas</h3>
+      <div class="chart">
+        <div class="chart-in">
+          <div class="cols">
+            @for (h of hours; track h.at) {
+              <div class="col">
+                <small>{{ hour(h.at) }}</small>
+                <span class="lane">
+                  <b [style.top.%]="dotY(h)">{{ round(h.temp) }}°</b>
+                  <i class="dot" [style.top.%]="dotY(h)"></i>
+                </span>
+                <span class="rain" [class.hi]="h.rain >= 60"><ion-icon name="water" aria-hidden="true"></ion-icon>{{ h.rain }}%</span>
+                <i class="rbar"><i [style.width.%]="h.rain"></i></i>
+              </div>
+            }
+          </div>
+          <svg class="tsvg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><polyline [attr.points]="linePoints" class="tline"></polyline></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== radar, sol e lua, ventos, alertas, LUCKY ===== -->
+    <div class="row3">
+      @if (radarBig) { <div class="scrim" (click)="toggleRadar()" aria-hidden="true"></div> }
+      <section class="card radar" [class.big]="radarBig">
+        <h4><app-wx-icon name="Satellite antenna" [size]="24"></app-wx-icon>Radar de Chuva</h4>
+        <div class="radar-map">@if (radarUrl) { <iframe [src]="radarUrl" title="Mapa de chuva" loading="lazy"></iframe> }</div>
+        <button type="button" class="pill-btn" (click)="toggleRadar()">{{ radarBig ? 'Fechar' : 'Ver mapa' }}<ion-icon [name]="radarBig ? 'close' : 'arrow-forward'" aria-hidden="true"></ion-icon></button>
+      </section>
+
+      <section class="card sun">
+        <h4><app-wx-icon name="Sunrise" [size]="24"></app-wx-icon>Sol e Lua</h4>
+        <div class="sun-row">
+          <app-wx-icon name="Sun" [size]="64"></app-wx-icon>
+          <app-wx-icon [name]="moon.img" [size]="52"></app-wx-icon>
+        </div>
+        <div class="arc"><i [style.width.%]="sunProgress"></i></div>
+        <p><span>Nascer: <b>{{ clock(days[0].sunrise) }}</b></span><span>Pôr: <b>{{ clock(days[0].sunset) }}</b></span></p>
+        <small class="muted">{{ moon.name }} · {{ moon.lit }}% iluminada</small>
+      </section>
+
+      <section class="card wind">
+        <h4><app-wx-icon name="Wind face" [size]="24"></app-wx-icon>Ventos</h4>
+        <div class="wind-scene">
+          <svg class="turbine" viewBox="0 0 100 160" aria-hidden="true">
+            <path d="M48 60 L46 158 L54 158 L52 60 Z" fill="#e2e8f0"/>
+            <g class="blades" [style.animation-duration.s]="spin(now.wind)">
+              <path d="M50 58 L47 8 Q50 2 53 8 Z" fill="#f8fafc"/>
+              <path d="M50 58 L47 8 Q50 2 53 8 Z" fill="#f8fafc" transform="rotate(120 50 58)"/>
+              <path d="M50 58 L47 8 Q50 2 53 8 Z" fill="#f8fafc" transform="rotate(240 50 58)"/>
+            </g>
+            <circle cx="50" cy="58" r="4.5" fill="#cbd5e1"/>
+          </svg>
+          <div class="wind-val"><strong>{{ round(now.wind) }} <em>km/h</em></strong><b>{{ windDir(now.windDir) }}</b><small>Rajadas {{ round(now.gust) }} km/h</small></div>
+        </div>
+      </section>
+
+      <section class="card alerts">
+        <h4><app-wx-icon name="Warning" [size]="22"></app-wx-icon>Alertas Meteorológicos</h4>
+        @for (a of alerts.slice(0, 2); track a.title) {
+          <div class="alert" [attr.data-level]="a.level"><ion-icon [name]="a.icon" aria-hidden="true"></ion-icon><span><b>{{ a.title }}</b><small>{{ a.text }}</small></span></div>
+        } @empty {
+          <div class="calm"><app-wx-icon name="Warning" [size]="60"></app-wx-icon><span><b>Sem alertas</b><small>no momento</small></span></div>
+        }
+      </section>
+
+      <section class="card bot">
+        <app-lucky-face class="bot-face" [size]="104" [gear]="gear" [talking]="talking" [happy]="!!answer && !talking" (click)="ask(questions[0])" title="Toque para perguntar"></app-lucky-face>
+        <div class="bot-body">
+          <div class="bot-h"><h4>LUCKY METEOROLÓGICO</h4><span class="tag"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>IA Integrada</span></div>
+          @if (answer) {
+            <div class="bubble you">Você: Lucky, {{ asked.charAt(0).toLowerCase() + asked.slice(1) }}</div>
+            <div class="bubble me"><app-wx-icon [kind]="kind(days[0].code)" [size]="28"></app-wx-icon><span>{{ answer }}</span></div>
+          } @else {
+            <div class="qs">@for (q of questions; track q) { <button type="button" (click)="ask(q)">{{ q }}</button> }</div>
+          }
+          <button type="button" class="talk" (click)="talk()">
+            <span class="wave" aria-hidden="true">@for (b of bars; track $index) { <i [style.animation-delay.ms]="b"></i> }</span>
+            <span class="mic"><ion-icon name="mic" aria-hidden="true"></ion-icon></span>
+            <span class="wave" aria-hidden="true">@for (b of bars; track $index) { <i [style.animation-delay.ms]="b + 90"></i> }</span>
+            <span class="talk-t">Fale comigo…</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  } @else if (loading) {
+    <div class="card empty"><app-wx-icon kind="partly" [size]="80"></app-wx-icon><p>Buscando a previsão…</p></div>
+  } @else {
+    <div class="card empty"><app-wx-icon kind="cloud" [size]="80"></app-wx-icon><p>{{ error || 'Busque uma cidade ou use sua localização.' }}</p></div>
+  }
+</div>

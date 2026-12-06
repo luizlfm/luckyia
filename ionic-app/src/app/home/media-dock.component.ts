@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, Vi
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
-import { AuronUiService } from './auron-ui.service';
+import { LuckyUiService } from './lucky-ui.service';
 import { CLOUD, luckyBase } from './bridge-config';
 import { AppsTab, MediaHubService } from './media-hub.service';
 import { YoutubePlayerService } from './youtube-player.service';
@@ -24,7 +24,7 @@ type Source = 'youtube' | 'radio' | 'spotify';
 export class MediaDockComponent implements OnInit, OnDestroy {
   readonly hub = inject(MediaHubService);
   readonly yt = inject(YoutubePlayerService);
-  private readonly ui = inject(AuronUiService);
+  private readonly ui = inject(LuckyUiService);
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly sanitizer = inject(DomSanitizer);
@@ -72,7 +72,8 @@ export class MediaDockComponent implements OnInit, OnDestroy {
     // Spotify tocando em qualquer aparelho aparece no rodapé (a tela do Spotify já atualiza sozinha quando aberta)
     if (CLOUD) {
       this.pollTimer = setInterval(() => void this.pollSpotify(), 5000);
-      setTimeout(() => void this.pollSpotify(true), 1500);
+      setTimeout(() => void this.pollSpotify(true), 300);
+      document.addEventListener('visibilitychange', this.onVisible);
     }
     this.zone.runOutsideAngular(() => { const loop = () => { this.place(); this.frameReq = requestAnimationFrame(loop); }; this.frameReq = requestAnimationFrame(loop); });
   }
@@ -82,6 +83,7 @@ export class MediaDockComponent implements OnInit, OnDestroy {
     cancelAnimationFrame(this.frameReq);
     clearInterval(this.pollTimer);
     clearTimeout(this.volTimer);
+    document.removeEventListener('visibilitychange', this.onVisible);
     document.documentElement.style.removeProperty('--dock-h');
   }
 
@@ -95,10 +97,17 @@ export class MediaDockComponent implements OnInit, OnDestroy {
     if (!this.auth.user || this.hub.spotifyScreenOpen || document.hidden) return;
     this.polls++;
     // sem Spotify conectado: confere só de vez em quando
-    if (!force && !this.hub.spotifyConnected && this.polls % 6) return;
-    try { this.hub.setSpotifyStatus(await firstValueFrom(this.http.get<Parameters<MediaHubService['setSpotifyStatus']>[0]>(`${luckyBase()}/spotify/status`))); }
-    catch { /* sem conexão: tenta depois */ }
+    // (até a 1ª resposta chegar, tenta a cada 5 s — no iPhone o login às vezes ainda não terminou no começo)
+    if (!force && this.spotifyChecked && !this.hub.spotifyConnected && this.polls % 6) return;
+    try {
+      this.hub.setSpotifyStatus(await firstValueFrom(this.http.get<Parameters<MediaHubService['setSpotifyStatus']>[0]>(`${luckyBase()}/spotify/status`)));
+      this.spotifyChecked = true;
+    } catch { /* sem conexão: tenta depois */ }
   }
+
+  private spotifyChecked = false;
+  /** Voltou para a aba/app (iPhone pausa a página em segundo plano): atualiza o rodapé na hora. */
+  private readonly onVisible = () => { if (!document.hidden && CLOUD) void this.pollSpotify(true); };
 
   // ---------- posição do vídeo (roda a cada quadro, fora do Angular) ----------
   private place(): void {
@@ -111,7 +120,7 @@ export class MediaDockComponent implements OnInit, OnDestroy {
     // celular: a barra do LUCKY fica embaixo — o player sobe e fica logo acima dela
     if (++this.frames % 15 === 0) {
       let lift = 0;
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>('.auron-host.compact, .home-mini'))) {
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('.lucky-host.compact, .home-mini'))) {
         const r = el.getBoundingClientRect();
         if (r.height > 0 && r.top > window.innerHeight * 0.55 && getComputedStyle(el).position === 'fixed') lift = Math.max(lift, window.innerHeight - r.top);
       }
@@ -158,7 +167,8 @@ export class MediaDockComponent implements OnInit, OnDestroy {
   get visible(): boolean {
     const s = this.source;
     if (!s || this.hub.dockHidden) return false;
-    if (s !== 'youtube' && this.ui.currentScreen === 'apps' && this.hub.tab === this.tabOf[s]) return false;
+    // (só em tela larga: no tablet/celular o player da própria tela fica lá embaixo, então o rodapé continua)
+    if (s !== 'youtube' && window.innerWidth > 1250 && this.ui.currentScreen === 'apps' && this.hub.tab === this.tabOf[s]) return false;
     return true;
   }
 

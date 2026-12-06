@@ -8,6 +8,8 @@ const API = 'https://api.spotify.com/v1';
 // streaming + user-read-email: tocar no próprio LUCKY (Web Playback SDK no navegador)
 const SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-read-private user-read-email user-read-recently-played user-library-read streaming';
 
+/** spotify:playlist_v2:ID e spotify:user:x:playlist:ID → spotify:playlist:ID (o formato que a API aceita para tocar) */
+const normUri = (u) => String(u || '').trim().replace(/^spotify:playlist_v2:/, 'spotify:playlist:').replace(/^spotify:user:[^:]+:playlist:/, 'spotify:playlist:');
 const img = (images) => (Array.isArray(images) ? (images.find((i) => i?.width && i.width <= 320) ?? images[0])?.url : '') || '';
 const trackView = (t) => t && ({ uri: t.uri, id: t.id, title: t.name, artist: (t.artists ?? []).map((a) => a.name).join(', '), album: t.album?.name || '', image: img(t.album?.images), duration: t.duration_ms ?? 0 });
 
@@ -43,6 +45,8 @@ export function createSpotify(env) {
   }
 
   async function api(method, path, body) {
+    // endereços antigos/novos do Spotify que a própria API não aceita para tocar: playlist_v2 e user:x:playlist
+    if (body?.context_uri) body = { ...body, context_uri: normUri(body.context_uri) };
     const response = await fetch(`${API}${path}`, {
       method,
       headers: { Authorization: `Bearer ${await token()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -191,9 +195,9 @@ export function createSpotify(env) {
 
     /** Toca algo pelo endereço do Spotify (música, álbum, artista, playlist). `offset` = música dentro da playlist/álbum. */
     async playUri(input) {
-      const uri = String(input.uri || '');
+      const uri = normUri(input.uri);
       if (!/^spotify:(track|album|artist|playlist|show|episode):[A-Za-z0-9]+$/.test(uri)) throw fail(400, 'Item inválido');
-      const context = String(input.context || '');
+      const context = normUri(input.context);
       const device = input.deviceId ? String(input.deviceId) : await targetDevice();
       let body;
       if (context && /^spotify:(album|playlist|artist):[A-Za-z0-9]+$/.test(context)) body = { context_uri: context, offset: { uri } };

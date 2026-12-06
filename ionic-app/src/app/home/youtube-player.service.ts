@@ -61,7 +61,18 @@ export class YoutubePlayerService {
     this.hub.youtubeLoaded = true;
     if (saved.playing) this.hub.lastSource = 'youtube';
     this.registerVoice();
+    if (saved.playing) {
+      // navegador bloqueou o som automático: continua no 1º toque na tela (e não esquece que estava tocando)
+      this.resuming = true;
+      this.hub.onFirstGesture(() => setTimeout(() => {
+        // só se ainda não começou sozinho (o 1º toque pode ser você pausando)
+        if (this.resuming && this.current?.id === saved.video.id && !this.playing) this.hub.youtubeControl?.('play');
+        setTimeout(() => { this.resuming = false; }, 3000);
+      }, 150));
+    }
   }
+
+  private resuming = false;
 
   private savedAt = 0;
   /** Guarda o vídeo atual (para voltar nele se a página recarregar). */
@@ -69,7 +80,7 @@ export class YoutubePlayerService {
     if (!force && Date.now() - this.savedAt < 4000) return;
     this.savedAt = Date.now();
     if (!this.current) { try { localStorage.removeItem(SESSION_KEY); } catch { /* ok */ } return; }
-    this.write(SESSION_KEY, { video: this.current, list: this.list.slice(0, 30), time: Math.floor(this.time), playing: this.playing });
+    this.write(SESSION_KEY, { video: this.current, list: this.list.slice(0, 30), time: Math.floor(this.time), playing: this.playing || this.resuming });
   }
 
   private urlFor(id: string, autoplay: boolean, start = 0): string {
@@ -108,7 +119,7 @@ export class YoutubePlayerService {
     const was = this.state;
     this.state = state;
     this.hub.youtubePlaying = this.playing;
-    if (state === 1) this.started = true;
+    if (state === 1) { this.started = true; this.resuming = false; }
     if (state !== was) this.saveSession(true);
     if (state === 1 && was !== 1) this.hub.pauseOthers('youtube');
     if (state === 0 && was !== 0 && this.autoNext) setTimeout(() => this.zone.run(() => this.next()), 600);

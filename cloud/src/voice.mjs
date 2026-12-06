@@ -13,7 +13,7 @@ export const RANGES = {
 };
 
 export const PRESETS = {
-  auron: { label: 'Robô LUCKY', voice: 'faber', pitch: 0, speed: 1, volume: 140, robot: 65, metal: 15, crush: 0, echo: 25, radio: 10, bass: 0, treble: 2 },
+  lucky: { label: 'Robô LUCKY', voice: 'faber', pitch: 0, speed: 0.8, volume: 170, robot: 45, metal: 15, crush: 0, echo: 25, radio: 10, bass: 0, treble: 2 },
   classico: { label: 'Robô clássico', voice: 'faber', pitch: 0, speed: 0.95, volume: 160, robot: 100, metal: 30, crush: 0, echo: 40, radio: 25, bass: -2, treble: 0 },
   androide: { label: 'Androide', voice: 'jeff', pitch: -2, speed: 1.08, volume: 130, robot: 30, metal: 45, crush: 0, echo: 45, radio: 0, bass: 3, treble: 0 },
   computador: { label: 'Computador antigo', voice: 'cadu', pitch: 0, speed: 1, volume: 140, robot: 50, metal: 0, crush: 75, echo: 10, radio: 30, bass: 0, treble: 0 },
@@ -37,8 +37,9 @@ const clamp = (value, [min, max, fallback]) => {
 };
 
 export function sanitizeVoice(input = {}) {
+  if (input?.preset === 'auron') input = { ...input, preset: 'lucky' }; // nome antigo do preset
   const base = PRESETS[input.preset] ?? {};
-  const merged = { ...PRESETS.auron, ...base, ...input };
+  const merged = { ...PRESETS.lucky, ...base, ...input };
   let nameSay = String(input.nameSay ?? 'Lúqui').replace(/[^A-Za-zÀ-ÿ' -]/g, '').trim().slice(0, 24) || 'Lúqui';
   if (/^(áu|au|aurô|ôron|oron|ká|kai|kái|kí|ky|cá|cai)/i.test(nameSay)) nameSay = 'Lúqui';
   const settings = { voice: VOICES[merged.voice] ? merged.voice : 'faber', chime: merged.chime !== false, nameSay, preset: PRESETS[input.preset] ? input.preset : (input.preset === 'custom' ? 'custom' : undefined) };
@@ -53,6 +54,6 @@ export function catalog(settings) {
     voices: Object.entries(VOICES).map(([id, voice]) => ({ id, ...voice })),
     presets: Object.entries(PRESETS).map(([id, preset]) => ({ id, ...preset })),
     ranges: RANGES,
-    settings: sanitizeVoice(settings ?? { preset: 'auron' }),
+    settings: sanitizeVoice(settings ?? { preset: 'lucky' }),
   };
 }

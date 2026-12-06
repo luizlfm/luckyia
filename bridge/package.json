@@ -1,10 +1,10 @@
 {
-  "name": "auron-bridge",
+  "name": "lucky-bridge",
   "private": true,
   "type": "module",
-  "description": "Pontes locais do AURON (Arduino e câmeras/DVR com análise de movimento).",
+  "description": "Pontes locais do LUCKY (Arduino e câmeras/DVR com análise de movimento).",
   "scripts": {
-    "cameras": "node auron-camera-bridge.mjs"
+    "cameras": "node lucky-camera-bridge.mjs"
   },
   "dependencies": {
     "onnxruntime-node": "^1.31.1",

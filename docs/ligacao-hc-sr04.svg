@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" role="img" aria-labelledby="title description">
-  <title id="title">Ligação do sensor HC-SR04 ao Arduino para o AURON</title>
+  <title id="title">Ligação do sensor HC-SR04 ao Arduino para o LUCKY</title>
   <desc id="description">Mapa de quatro fios: Arduino 5V para VCC, D7 para TRIG, D8 para ECHO e GND para GND. Desconecte o USB antes de montar.</desc>
   <defs>
     <style>
@@ -89,12 +89,12 @@
   </g>
 
   <rect x="54" y="678" width="1092" height="142" rx="20" fill="#fff" stroke="#c8d4e0" stroke-width="3"/>
-  <text x="86" y="719" class="heading">Ligações do teste AURON</text>
+  <text x="86" y="719" class="heading">Ligações do teste LUCKY</text>
   <g class="label">
     <text x="91" y="765" fill="#bd2736">5V</text><text x="146" y="765">→ VCC</text>
     <text x="345" y="765" fill="#a37b00">D7</text><text x="400" y="765">→ TRIG</text>
     <text x="638" y="765" fill="#117848">D8</text><text x="693" y="765">→ ECHO</text>
     <text x="900" y="765" fill="#252d36">GND</text><text x="976" y="765">→ GND</text>
   </g>
-  <text x="86" y="800" class="small">Depois de conferir, conecte o USB e abra o Monitor Serial em 9600 baud ou inicie a ponte AURON.</text>
+  <text x="86" y="800" class="small">Depois de conferir, conecte o USB e abra o Monitor Serial em 9600 baud ou inicie a ponte LUCKY.</text>
 </svg>

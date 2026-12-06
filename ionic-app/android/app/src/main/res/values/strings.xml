@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">AURON</string>
-    <string name="title_activity_main">AURON</string>
+    <string name="app_name">LUCKY</string>
+    <string name="title_activity_main">LUCKY</string>
     <string name="package_name">com.example.auron</string>
     <string name="custom_url_scheme">com.example.auron</string>
 </resources>

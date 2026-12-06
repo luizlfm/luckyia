@@ -41,8 +41,8 @@ class MainActivity : Activity() {
 
         content.addView(
             ImageView(this).apply {
-                setImageResource(R.drawable.auron_logo)
-                contentDescription = "Logo AURON"
+                setImageResource(R.drawable.lucky_logo)
+                contentDescription = "Logo LUCKY"
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
             },

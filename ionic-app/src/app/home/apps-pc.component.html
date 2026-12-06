@@ -1,0 +1,224 @@
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="pcCpuFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.6"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pcGpuFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ade80" stop-opacity="0.6"/><stop offset="1" stop-color="#4ade80" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pcMemFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a855f7" stop-opacity="0.6"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pcUpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e879f9" stop-opacity="0.6"/><stop offset="1" stop-color="#e879f9" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pcHealth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#16a34a"/></linearGradient>
+  </defs>
+</svg>
+
+<!-- ícone de programa: original (do .exe) → logo conhecido → genérico -->
+<ng-template #appIco let-name="name" let-title="title">
+  @if (!noOriginal.has(name)) {
+    <img [src]="iconUrl(name)" alt="" (error)="noOriginal.add(name)" />
+  } @else if (appIcon(name, title); as src) {
+    <img [src]="src" alt="" (error)="brokenIcons.add(name)" />
+  } @else if (isWindows(name)) {
+    <ion-icon name="logo-windows" class="win" aria-hidden="true"></ion-icon>
+  } @else {
+    <ion-icon name="browsers-outline" aria-hidden="true"></ion-icon>
+  }
+</ng-template>
+
+@if (stats; as s) {
+  <div class="pc">
+    <!-- ===== faixa do topo ===== -->
+    <header class="card banner">
+      <img class="ban-pc" src="assets/2.png" alt="" draggable="false" />
+      <div class="ban-txt">
+        <div class="ban-name"><h2>{{ s.name }}</h2>
+          @if (problems.length) { <span class="badge warn"><ion-icon name="warning" aria-hidden="true"></ion-icon>{{ problems[0] }}</span> }
+          @else { <span class="badge"><ion-icon name="desktop-outline" aria-hidden="true"></ion-icon>Sistema Online</span> }
+        </div>
+        <p>{{ s.system }} • {{ s.cpu.split(' • ')[0] }} • {{ ramTotal }}</p>
+      </div>
+      <div class="ban-up">
+        <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+        <span><small>Tempo ligado</small><strong>{{ uptime(s.uptimeSec) }}</strong></span>
+      </div>
+      <button type="button" class="pause" (click)="togglePause()" [attr.aria-label]="paused ? 'Continuar' : 'Pausar'" [title]="paused ? 'Continuar atualizando' : 'Pausar'"><ion-icon [name]="paused ? 'play' : 'pause'" aria-hidden="true"></ion-icon></button>
+    </header>
+
+    <!-- ===== CPU ===== -->
+    <section class="card stat cpu">
+      <header class="ch"><ion-icon name="hardware-chip-outline" class="neon blue" aria-hidden="true"></ion-icon><h3>CPU</h3></header>
+      <div class="st-body">
+        <app-pc-gauge class="gauge" [value]="s.cpuPct" label="Uso Atual" from="#67e8f9" to="#2563eb"></app-pc-gauge>
+        <div class="st-side">
+          <div class="st-temp"><app-wx-icon name="Thermometer" [size]="30"></app-wx-icon><span><b>{{ (s.temps?.cpu ?? s.tempC) ? (s.temps?.cpu ?? s.tempC) + '°C' : '—' }}</b><small>Temperatura</small></span></div>
+          <svg class="mini" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="area(cpuHist)" fill="url(#pcCpuFill)"></polygon><polyline [attr.points]="spark(cpuHist)" class="ln blue"></polyline></svg>
+        </div>
+      </div>
+      <p class="st-foot"><ion-icon name="speedometer-outline" aria-hidden="true"></ion-icon>Velocidade: {{ s.ghz ? (s.ghz | number: '1.1-1') + ' GHz' : '—' }} · {{ s.cores }} núcleos</p>
+    </section>
+
+    <!-- ===== GPU ===== -->
+    <section class="card stat gpu">
+      <header class="ch"><ion-icon name="tv-outline" class="neon green" aria-hidden="true"></ion-icon><h3>GPU</h3></header>
+      <div class="st-body">
+        <app-pc-gauge class="gauge" [value]="s.gpuPct ?? 0" label="Uso Atual" from="#bef264" to="#16a34a"></app-pc-gauge>
+        <div class="st-side">
+          <div class="st-temp"><app-wx-icon name="Thermometer" [size]="30"></app-wx-icon><span><b>{{ s.temps?.gpu ? s.temps?.gpu + '°C' : '—' }}</b><small>Temperatura</small></span></div>
+          <svg class="mini" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="area(gpuHist)" fill="url(#pcGpuFill)"></polygon><polyline [attr.points]="spark(gpuHist)" class="ln green"></polyline></svg>
+        </div>
+      </div>
+      <p class="st-foot" [title]="s.gpu || ''"><ion-icon name="layers-outline" aria-hidden="true"></ion-icon>{{ gpuMain.name }}@if (gpuMain.vram) { · VRAM {{ gpuMain.vram }} }</p>
+    </section>
+
+    <!-- ===== memória ===== -->
+    <section class="card stat mem">
+      <header class="ch"><ion-icon name="albums-outline" class="neon purple" aria-hidden="true"></ion-icon><h3>Memória RAM</h3></header>
+      <div class="st-body">
+        <app-pc-gauge class="gauge" [value]="s.memory.pct" label="Usada" from="#4ade80" to="#a855f7"></app-pc-gauge>
+        <div class="st-side">
+          <svg class="mini tall" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="area(memHist)" fill="url(#pcMemFill)"></polygon><polyline [attr.points]="spark(memHist)" class="ln purple"></polyline></svg>
+        </div>
+      </div>
+      <p class="st-foot"><ion-icon name="albums-outline" aria-hidden="true"></ion-icon>{{ gb(s.memory.used) }} / {{ gb(s.memory.total) }} · {{ gb(s.memory.total - s.memory.used) }} livres</p>
+    </section>
+
+    <!-- ===== rede ===== -->
+    <section class="card stat net">
+      <header class="ch"><ion-icon [name]="s.lan?.type === 'wifi' ? 'wifi' : 'globe-outline'" class="neon blue" aria-hidden="true"></ion-icon><h3>Rede</h3><span class="conn-pill"><i></i>{{ s.lan?.type === 'wifi' ? 'Wi-Fi' : 'Cabo' }}</span></header>
+      <div class="net-body">
+        <div class="net-col">
+          <div class="nv"><ion-icon name="arrow-down" class="blue" aria-hidden="true"></ion-icon><span><small>Download</small><strong>{{ speed(s.net.rxBps) }}</strong></span></div>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="area(rxHist, netMax(rxHist))" fill="url(#pcCpuFill)"></polygon><polyline [attr.points]="spark(rxHist, netMax(rxHist))" class="ln blue"></polyline></svg>
+        </div>
+        <div class="net-col">
+          <div class="nv"><ion-icon name="arrow-up" class="pink" aria-hidden="true"></ion-icon><span><small>Upload</small><strong>{{ speed(s.net.txBps) }}</strong></span></div>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="area(txHist, netMax(txHist))" fill="url(#pcUpFill)"></polygon><polyline [attr.points]="spark(txHist, netMax(txHist))" class="ln pink"></polyline></svg>
+        </div>
+      </div>
+      <p class="st-foot"><ion-icon name="pulse-outline" aria-hidden="true"></ion-icon>Ping: {{ s.pingMs !== null && s.pingMs !== undefined ? s.pingMs + ' ms' : '—' }} · IP {{ s.lan?.ip || '—' }}</p>
+    </section>
+
+    <!-- ===== desempenho em tempo real ===== -->
+    <section class="card perf">
+      <header class="ch"><ion-icon name="pulse" class="neon blue" aria-hidden="true"></ion-icon><h3>Desempenho em Tempo Real</h3><span class="muted-pill">Últimos 2 min</span></header>
+      <div class="perf-chart">
+        <div class="axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+        <div class="plot">
+          <i class="grid g1"></i><i class="grid g2"></i><i class="grid g3"></i>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polyline [attr.points]="perfLine(gpuHist)" class="ln lime"></polyline>
+            <polyline [attr.points]="perfLine(memHist)" class="ln green"></polyline>
+            <polyline [attr.points]="perfLine(cpuHist)" class="ln blue"></polyline>
+          </svg>
+        </div>
+      </div>
+      <div class="legend"><span><i class="lg blue"></i>CPU ({{ s.cpuPct }}%)</span><span><i class="lg green"></i>Memória ({{ s.memory.pct }}%)</span>@if (gpuHist.length) {<span><i class="lg lime"></i>GPU ({{ s.gpuPct }}%)</span>}</div>
+    </section>
+
+    <!-- ===== processos ===== -->
+    <section class="card procs">
+      <header class="ch"><ion-icon name="list" class="neon blue" aria-hidden="true"></ion-icon><h3>Processos</h3>
+        <div class="seg" role="tablist" aria-label="Ordenar processos">
+          <button type="button" role="tab" [class.on]="procView === 'cpu'" (click)="procView = 'cpu'">CPU</button>
+          <button type="button" role="tab" [class.on]="procView === 'mem'" (click)="procView = 'mem'">Memória</button>
+        </div>
+      </header>
+      <div class="proc-list">
+        @for (p of procList; track p.name) {
+          <div class="proc">
+            <span class="pi"><ng-container *ngTemplateOutlet="appIco; context: { name: p.name, title: '' }"></ng-container></span>
+            <span class="pname" [title]="p.name">{{ prettyName(p.name) }}</span>
+            <span class="pbar"><i [style.width.%]="procWidth(p)"></i></span>
+            <span class="pval">{{ procValue(p) }}</span>
+          </div>
+        } @empty { <p class="note">Medindo o uso dos programas…</p> }
+      </div>
+    </section>
+
+    <!-- ===== saúde ===== -->
+    <section class="card health" [attr.data-level]="health.level">
+      <header class="ch"><ion-icon name="leaf-outline" class="neon green" aria-hidden="true"></ion-icon><h3>Saúde do Sistema</h3></header>
+      <div class="h-body">
+        <div class="h-ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="bar" [attr.stroke-dasharray]="healthDash(health.score)"/></svg>
+          <ion-icon [name]="health.level === 'ok' || health.level === 'good' ? 'checkmark' : 'warning'" aria-hidden="true"></ion-icon>
+        </div>
+        <strong class="score">{{ health.score }}<em>/100</em></strong>
+        <b class="hl">{{ health.label }}</b>
+        <small>{{ health.text }}</small>
+      </div>
+    </section>
+
+    <!-- ===== aplicativos abertos ===== -->
+    <section class="card apps-open">
+      <header class="ch"><ion-icon name="apps" class="neon blue" aria-hidden="true"></ion-icon><h3>Aplicativos Abertos</h3><span class="count">{{ s.windows?.length ?? 0 }}</span></header>
+      <div class="win-list">
+        @for (w of s.windows ?? []; track w.name + w.title) {
+          <div class="win-row">
+            <span class="pi"><ng-container *ngTemplateOutlet="appIco; context: { name: w.proc || w.name, title: w.title }"></ng-container></span>
+            <span class="wtxt"><b>{{ windowName(w) }}</b><small [title]="w.title">{{ (w.count ?? 1) > 1 ? w.count + ' janelas · ' + w.title : w.title }}</small></span>
+            <span class="pval">{{ mb(w.mem) }}</span>
+          </div>
+        } @empty { <p class="note">Nenhuma janela aberta.</p> }
+      </div>
+    </section>
+
+    <!-- ===== ações rápidas ===== -->
+    <section class="card quick">
+      <header class="ch"><ion-icon name="flash" class="neon yellow" aria-hidden="true"></ion-icon><h3>Ações Rápidas</h3></header>
+      <div class="q-grid">
+        @for (a of actions; track a.id) {
+          <button type="button" class="q" [class.on]="a.id === 'performance' && s.power?.performance" [class.busy]="busy === a.id" (click)="act(a.id)" [title]="a.id === 'performance' ? 'Plano de energia atual: ' + (s.power?.name || '—') : a.hint">
+            <ion-icon [name]="a.icon" class="q-ic" aria-hidden="true"></ion-icon>
+            <span>{{ a.label }}</span>
+            @if (a.id === 'performance') { <small>{{ s.power?.performance ? 'Ligado' : 'Desligado' }}</small> }
+          </button>
+        }
+      </div>
+      @if (actionMsg) { <p class="toast" role="status" (click)="actionMsg = ''">{{ actionMsg }}</p> }
+    </section>
+
+    <!-- ===== armazenamento ===== -->
+    <section class="card disks">
+      <header class="ch"><ion-icon name="server-outline" class="neon blue" aria-hidden="true"></ion-icon><h3>Armazenamento</h3></header>
+      <div class="disk-body">
+        <div class="disk-list">
+          @for (d of s.disks; track d.id; let i = $index) {
+            <div class="disk">
+              <ion-icon [name]="i === 0 ? 'logo-windows' : 'save-outline'" class="d-ic" [class.win]="i === 0" aria-hidden="true"></ion-icon>
+              <div class="d-main">
+                <div class="disk-top"><b>Disco {{ d.id }}</b><span class="pct">{{ d.pct }}%</span></div>
+                <span class="bar"><i [style.width.%]="d.pct" [attr.data-level]="level(d.pct)"></i></span>
+                <small>{{ gb(d.size - d.used) }} livres de {{ gb(d.size) }}</small>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="ssd">
+          <img class="ssd-img" src="assets/1.png" alt="SSD" draggable="false" />
+          <span class="ok" [class.warn]="!disksOk"><ion-icon [name]="disksOk ? 'checkmark-circle' : 'warning'" aria-hidden="true"></ion-icon>{{ disksOk ? 'Tudo OK' : 'Pouco espaço' }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== informações do sistema ===== -->
+    <section class="card info">
+      <header class="ch"><ion-icon name="information-circle-outline" class="neon blue" aria-hidden="true"></ion-icon><h3>Informações do Sistema</h3></header>
+      <dl>
+        <div><dt><ion-icon name="logo-windows" class="win" aria-hidden="true"></ion-icon>Sistema</dt><dd>{{ s.system }}</dd></div>
+        <div><dt><ion-icon name="hardware-chip-outline" aria-hidden="true"></ion-icon>Processador</dt><dd>{{ s.cpu.split(' • ')[0] }}</dd></div>
+        <div><dt><ion-icon name="tv-outline" aria-hidden="true"></ion-icon>Placa de vídeo</dt><dd [title]="s.gpu || ''">{{ s.gpu || '—' }}</dd></div>
+        <div><dt><ion-icon name="grid-outline" aria-hidden="true"></ion-icon>Placa-mãe</dt><dd>{{ s.board || '—' }}</dd></div>
+        <div><dt><ion-icon name="albums-outline" aria-hidden="true"></ion-icon>Memória</dt><dd>{{ ramTotal }}</dd></div>
+        <div><dt><ion-icon name="git-network-outline" aria-hidden="true"></ion-icon>IP local</dt><dd>{{ s.lan?.ip || '—' }}</dd></div>
+      </dl>
+    </section>
+  </div>
+  @if (error) { <p class="warn-line"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ error }} Mostrando a última leitura.</p> }
+} @else if (loading) {
+  <div class="card empty"><app-wx-icon name="Desktop computer" [size]="80"></app-wx-icon><p>Lendo o computador…</p></div>
+} @else {
+  <div class="card empty">
+    <app-wx-icon name="Desktop computer" [size]="80"></app-wx-icon>
+    <h3>Monitor PC desligado</h3>
+    <p>{{ error }}</p>
+    <small>Endereço: {{ bridge }}</small>
+    <button type="button" class="retry" (click)="load()"><ion-icon name="refresh" aria-hidden="true"></ion-icon>Tentar de novo</button>
+  </div>
+}

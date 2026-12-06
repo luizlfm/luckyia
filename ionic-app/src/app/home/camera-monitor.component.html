@@ -27,6 +27,27 @@
 
   @if (settingsOpen || message || !bridgeOnline) {
   <section class="camera-connection" aria-label="Locais e DVRs">
+    @if (settingsOpen && !siteForm && cloud) {
+      <div class="phone-bridge">
+        <ion-icon name="phone-portrait-outline" aria-hidden="true"></ion-icon>
+        <span class="tunnel-phone">Celular da ponte<strong [class.ok]="tunnelPhone?.online"><i></i>{{ tunnelPhoneText }}</strong></span>
+        <button type="button" class="confirm-ok" [disabled]="pairing" (click)="generatePairCode()">{{ pairing ? 'Gerando…' : pairCommand ? 'Novo código' : 'Gerar código' }}</button>
+        <small>O celular de casa, no Wi-Fi do DVR, leva o vídeo até a nuvem. Funciona fora de casa sem PC ligado e sem abrir porta no roteador.</small>
+        @if (pairCommand) {
+          <div class="pair-command"><code>{{ pairCommand }}</code><button type="button" class="link-button" (click)="copyPairCommand()"><ion-icon [name]="pairCopied ? 'checkmark-outline' : 'copy-outline'" aria-hidden="true"></ion-icon>{{ pairCopied ? 'Copiado' : 'Copiar' }}</button></div>
+          <small>Cole no Termux do celular de casa. O código vale 48 h.</small>
+        }
+        @if (pairError) { <p class="connection-message error" role="alert">{{ pairError }}</p> }
+      </div>
+    } @else if (settingsOpen && !siteForm) {
+      <form class="phone-bridge" (ngSubmit)="savePhoneBridge()">
+        <ion-icon name="phone-portrait-outline" aria-hidden="true"></ion-icon>
+        <label>Celular das câmeras (Tailscale)<input name="phoneAddress" type="text" [(ngModel)]="phoneAddress" autocomplete="off" placeholder="Ex.: 100.101.102.103 (vazio = sem celular)" /></label>
+        <button type="submit" class="confirm-ok">Salvar</button>
+        <small>O celular antigo perto do DVR manda o vídeo ao vivo. Fora de casa, este aparelho precisa estar com o Tailscale ligado.</small>
+        @if (phoneError) { <p class="connection-message error" role="alert">{{ phoneError }}</p> }
+      </form>
+    }
     @if (settingsOpen) {
       @if (sites.length && !siteForm) {
         <div class="site-list">
@@ -50,15 +71,19 @@
           <h3>{{ editingSite ? 'Editar ' + editingSite.name : 'Novo local' }}</h3>
           <div class="camera-config">
             <label>Nome do local<input name="siteName" type="text" [(ngModel)]="form.name" maxlength="40" placeholder="Ex.: Casa da praia" required /></label>
-            <label>Endereço do DVR<input name="siteHost" type="text" [(ngModel)]="form.host" autocomplete="off" [placeholder]="cloud ? 'DDNS do DVR (ex.: casa.ddns-intelbras.com.br)' : 'IP, DDNS ou IP Tailscale'" required /></label>
-            <label>{{ cloud ? 'Porta HTTP (aberta no roteador)' : 'Porta RTSP' }}<input name="sitePort" type="number" min="1" max="65535" [(ngModel)]="form.rtspPort" /></label>
+            <label>Endereço do DVR<input name="siteHost" type="text" [(ngModel)]="form.host" autocomplete="off" [placeholder]="cloud ? (tunnelPhone?.online ? 'IP do DVR em casa (ex.: 192.168.1.12)' : 'DDNS do DVR (ex.: casa.ddns-intelbras.com.br)') : 'IP, DDNS ou IP Tailscale'" required /></label>
+            <label>{{ cloud ? (tunnelPhone?.online ? 'Porta HTTP do DVR' : 'Porta HTTP (aberta no roteador)') : 'Porta RTSP' }}<input name="sitePort" type="number" min="1" max="65535" [(ngModel)]="form.rtspPort" /></label>
             <label>Usuário<input name="siteUser" type="text" [(ngModel)]="form.username" autocomplete="username" required /></label>
             <label>Senha<span class="password-input"><input name="sitePassword" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="form.password" autocomplete="current-password" [placeholder]="editingSite ? 'Deixe vazio para manter' : ''" [required]="!editingSite" /><button type="button" class="password-toggle" [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword"><ion-icon [name]="showPassword ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon></button></span></label>
             <label>Canais<select name="siteChannels" [(ngModel)]="form.channelCount">@for (count of channelOptions; track count) { <option [ngValue]="count">{{ count }} canais</option> }</select></label>
           </div>
           @if (siteFormError) { <p class="connection-message error" role="alert">{{ siteFormError }}</p> }
-          @if (cloud) {
+          @if (cloud && tunnelPhone?.online) {
+            <p class="config-note">A senha fica guardada cifrada no servidor do LUCKY. O celular da ponte está ligado: use o IP do DVR na rede de casa, sem abrir porta no roteador.</p>
+          } @else if (cloud) {
             <p class="config-note">A senha fica guardada cifrada no servidor do LUCKY. Use o endereço DDNS do DVR e a porta HTTP liberada no roteador (ex.: 8080 → DVR porta 80).</p>
+          } @else if (phoneAddress) {
+            <p class="config-note">A senha fica salva só no celular das câmeras. Use o IP do DVR na rede de casa (ex.: 192.168.1.12) e a porta RTSP (554).</p>
           } @else {
             <p class="config-note">A senha fica salva só neste PC, cifrada pelo Windows. Para um DVR em outra casa, use o IP da VPN (Tailscale) ou o endereço DDNS com a porta liberada no roteador de lá.</p>
           }
@@ -70,7 +95,7 @@
       }
     }
     @if (message) { <p class="connection-message" role="status">{{ message }}</p> }
-    @if (!bridgeOnline) { <p class="connection-message" role="status">Inicie no PC: <code>node .\bridge\auron-camera-bridge.mjs</code></p> }
+    @if (!bridgeOnline) { <p class="connection-message" role="status">{{ phoneAddress ? 'O celular das câmeras não respondeu. Ele está ligado e com o Tailscale ativo? (e este aparelho também)' : 'Ponte de vídeo offline.' }}</p> }
   </section>
   }
 
@@ -114,6 +139,7 @@
       }
       <button type="button" class="sort-button" title="Escolher a ordem das câmeras" (click)="sorting = true; toolsOpen = false"><ion-icon name="swap-vertical-outline" aria-hidden="true"></ion-icon>Ordenar câmeras</button>
       <button type="button" class="icon-button" title="Restaurar organização padrão" aria-label="Restaurar organização padrão" (click)="resetOrganizer()"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></button>
+      <button type="button" class="icon-button" [class.selected]="camerasPaused" [title]="camerasPaused ? 'Ligar as câmeras' : 'Pausar as câmeras (não apaga nada)'" [attr.aria-label]="camerasPaused ? 'Ligar as câmeras' : 'Pausar as câmeras'" [attr.aria-pressed]="camerasPaused" (click)="toggleCamerasPaused()"><ion-icon [name]="camerasPaused ? 'play-outline' : 'pause-outline'" aria-hidden="true"></ion-icon></button>
     </div>
   </section>
 
@@ -196,9 +222,11 @@
       <article class="camera-tile" [class.is-online]="camera.status === 'online'" [class.dragging]="draggingChannel === camera.channel" [class.drop-target]="dropTarget === camera.channel && draggingChannel !== camera.channel"
         draggable="true" (dragstart)="onDragStart(camera, $event)" (dragover)="onDragOver(camera, $event)" (dragleave)="dropTarget = null" (drop)="onDrop(camera, $event)" (dragend)="onDragEnd()">
         <div class="tile-media" role="button" tabindex="0" (dblclick)="openDetails(camera)" (keydown.enter)="openDetails(camera)" [attr.aria-label]="'Abrir detalhes de ' + camera.name">
-          @if (configured) {
-            @if (cloud) {
-              <img class="mjpeg" [src]="mjpegUrl(camera, qualityOf(camera))" alt="" (load)="onFrameLoaded(camera)" (error)="onFrameError(camera)" />
+          @if (configured && camerasPaused) {
+            <div class="tile-signal disconnected"><ion-icon name="pause-circle-outline" aria-hidden="true"></ion-icon><strong>Câmeras pausadas</strong><span>Toque em ▶ na barra para ver de novo</span></div>
+          } @else if (configured) {
+            @if (cloud && !useLive) {
+              <img class="mjpeg" [attr.src]="mjpegUrl(camera, qualityOf(camera)) || null" alt="" decoding="async" (load)="onSnapshotDone(camera.channel); onFrameLoaded(camera)" (error)="onSnapshotDone(camera.channel, true); onFrameError(camera)" />
             } @else {
             <video #cameraPlayer data-role="tile" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, qualityOf(camera))" autoplay muted playsinline (loadstart)="onFrameStart(camera)" (loadeddata)="onFrameLoaded(camera)" (error)="onFrameError(camera)"></video>
             }
@@ -220,7 +248,7 @@
               }
             </div>
           }
-          @if (configured && camera.status !== 'online') {
+          @if (configured && !camerasPaused && camera.status !== 'online') {
             <div class="tile-signal">
               @if (camera.error) { <ion-icon name="videocam-off-outline" aria-hidden="true"></ion-icon><span>{{ camera.error }}</span> }
               @else { <span class="spinner" aria-hidden="true"></span><span>Conectando…</span> }
@@ -445,9 +473,11 @@
         </header>
 
         <div class="dialog-stage" #detailStage>
-          @if (configured) {
-            @if (cloud) {
-              <img class="mjpeg" [src]="mjpegUrl(camera, detailQuality)" [alt]="camera.name" (load)="onDetailImage($any($event.target))" />
+          @if (configured && camerasPaused) {
+            <div class="tile-signal disconnected"><ion-icon name="pause-circle-outline" aria-hidden="true"></ion-icon><strong>Câmeras pausadas</strong><span>Toque em ▶ na barra para ver de novo</span></div>
+          } @else if (configured) {
+            @if (cloud && !useLive) {
+              <img class="mjpeg" [attr.src]="mjpegUrl(camera, detailQuality) || null" [alt]="camera.name" decoding="async" (load)="onSnapshotDone(camera.channel); onDetailImage($any($event.target))" (error)="onSnapshotDone(camera.channel)" />
             } @else {
             <video #detailPlayer data-role="detail" [attr.data-channel]="camera.channel" [attr.data-src]="streamUrl(camera, detailQuality)" autoplay muted playsinline (loadedmetadata)="onDetailMetadata($any($event.target))" (resize)="onDetailMetadata($any($event.target))"></video>
             }

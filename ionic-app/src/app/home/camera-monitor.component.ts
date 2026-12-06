@@ -2,8 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { AfterViewChecked, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren, inject } from '@angular/core';
 import Hls from 'hls.js';
 import { Subscription, firstValueFrom } from 'rxjs';
-import { AuronUiService, UiCommand } from './auron-ui.service';
-import { CLOUD, luckyBase } from './bridge-config';
+import { LuckyUiService, UiCommand } from './lucky-ui.service';
+import { CLOUD, cameraBase, cameraBridge, cameraBridgeAddress, cleanCameraBridge, luckyBase, saveCameraBridge } from './bridge-config';
 import { LivePlayer } from './live-player';
 import { CameraRecord, MAX_CHANNELS_PER_SITE, SiteInfo, defaultCamera } from './camera-data';
 import { withToken } from './auth.service';
@@ -17,6 +17,10 @@ type CameraChannel = CameraRecord & { status: 'online' | 'offline'; error?: stri
 
 interface CameraBridgeStatus {
   configured: boolean;
+  /** Só na nuvem: celular da ponte (túnel até o DVR). */
+  bridge?: { online: boolean; at: number } | null;
+  /** Só na nuvem: ponte de vídeo ao vivo do celular de casa (https://….trycloudflare.com). */
+  live?: string;
   sites: SiteInfo[];
   channels: Array<{ channel: number; site: number; local: number; status: string; error: string }>;
 }
@@ -42,6 +46,8 @@ interface CameraPreferences {
   labels: Record<number, { name: string; location: string }>;
   countsExpanded: boolean;
   markMode: MarkMode;
+  /** endereço do celular das câmeras (vale para todos os aparelhos) */
+  cameraBridge?: string;
 }
 
 type Box = [number, number, number, number];
@@ -139,7 +145,7 @@ interface AttachedPlayer {
   live?: LivePlayer;
 }
 
-const PREFERENCES_KEY = 'auron.cameraPreferences';
+const PREFERENCES_KEY = 'lucky.cameraPreferences';
 
 export const LAYOUT_OPTIONS: Array<{ size: LayoutSize; label: string; columns: number }> = [
   { size: 0, label: 'Auto', columns: 0 },
@@ -217,6 +223,59 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     return `${luckyBase()}`;
   }
 
+  /** Vídeo, situação e cadastro do DVR: celular das câmeras (Tailscale) se configurado; senão nuvem/PC. */
+  private get videoUrl(): string {
+    return cameraBase();
+  }
+
+  /** Celular das câmeras (formulário em Configurações da tela). */
+  phoneAddress = cameraBridgeAddress();
+  phoneError = '';
+
+  savePhoneBridge(): void {
+    const value = this.phoneAddress.trim();
+    if (value && !cleanCameraBridge(value)) { this.phoneError = 'Endereço inválido. Use o IP do Tailscale (100.x.x.x) ou o nome .ts.net.'; return; }
+    this.phoneError = '';
+    saveCameraBridge(value);
+    // grava também na organização compartilhada: os outros aparelhos passam a usar o mesmo celular
+    void this.savePreferences(true).then(() => location.reload());
+  }
+
+  /** Nuvem: celular da ponte (túnel Cloudflare até o DVR). Some se ficar 30 min sem sinal. */
+  tunnelPhone: { online: boolean; at: number } | null = null;
+  pairCommand = '';
+  pairError = '';
+  pairing = false;
+  pairCopied = false;
+
+  get tunnelPhoneText(): string {
+    if (!this.tunnelPhone) return 'Nenhum celular instalado ainda';
+    if (!this.tunnelPhone.online) return 'Sem sinal há mais de 30 min';
+    const minutes = Math.max(0, Math.round((Date.now() - this.tunnelPhone.at) / 60000));
+    return minutes < 1 ? 'Ligado · sinal agora' : `Ligado · sinal há ${minutes} min`;
+  }
+
+  /** Gera o código (vale 48 h) e o comando para colar no Termux do celular de casa. */
+  async generatePairCode(): Promise<void> {
+    this.pairing = true;
+    this.pairError = '';
+    this.pairCopied = false;
+    try {
+      const response = await firstValueFrom(this.http.post<{ code: string; command: string }>(`${luckyBase()}/cameras/pair`, {}));
+      this.pairCommand = response.command;
+    } catch {
+      this.pairError = 'Não consegui gerar o código. Só o administrador pode instalar o celular da ponte.';
+    } finally {
+      this.pairing = false;
+      this.changeDetector.detectChanges();
+    }
+  }
+
+  async copyPairCommand(): Promise<void> {
+    try { await navigator.clipboard.writeText(this.pairCommand); this.pairCopied = true; } catch { this.pairCopied = false; }
+    this.changeDetector.detectChanges();
+  }
+
   /** Câmeras do local selecionado (ou de todos). */
   get scopedCameras(): CameraChannel[] {
     return this.siteFilter === 'all' ? this.cameras : this.cameras.filter((camera) => camera.site === this.siteFilter);
@@ -273,7 +332,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
 
   // ---------- Controle remoto (comandos do LUCKY por voz ou cena) ----------
 
-  private readonly ui = inject(AuronUiService);
+  private readonly ui = inject(LuckyUiService);
   private uiSubscription?: Subscription;
 
   private applyUiCommand(command: UiCommand): void {
@@ -338,7 +397,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     this.loadSharedPreferences();
     this.refreshBridgeStatus();
     // Nuvem: status a cada 30 s e sem análise de movimento (não existe online).
-    this.statusTimer = setInterval(() => this.refreshBridgeStatus(), CLOUD ? 30000 : 3000);
+    this.statusTimer = setInterval(() => this.refreshBridgeStatus(), this.cloud ? 30000 : 3000);
     if (!CLOUD) this.visionTimer = setInterval(() => this.refreshVision(), 250);
     // Redesenha as caixas ~12x/s seguindo o relógio do vídeo.
     this.renderTimer = setInterval(() => {
@@ -689,6 +748,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     this.ui.cameraScreenOpen = false;
     this.uiSubscription?.unsubscribe();
     if (this.statusTimer) clearInterval(this.statusTimer);
+    if (this.snapshotTimer) clearInterval(this.snapshotTimer);
     if (this.visionTimer) clearInterval(this.visionTimer);
     if (this.renderTimer) clearInterval(this.renderTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -892,7 +952,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   }
 
   takeSnapshot(): void {
-    if (CLOUD) {
+    if (this.cloud) {
       const shot = this.selectedCamera;
       if (!shot) return;
       const link = document.createElement('a');
@@ -948,10 +1008,98 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
 
   /** Ao vivo de baixa latência quando o navegador suporta MSE; senão, HLS. */
   /** Versão online: vídeo MJPEG que a nuvem busca no DVR (abre direto numa imagem). */
-  readonly cloud = CLOUD;
+  /** Imagem pela nuvem (MJPEG). Com o celular das câmeras o vídeo é ao vivo de verdade. */
+  readonly cloud = CLOUD && !cameraBridge();
+
+  /**
+   * Pela nuvem: fotos atualizadas (snapshot) em rodízio. O MJPEG não serve: muitos DVRs
+   * (Intelbras/Dahua com stream extra em H.264) abrem o fluxo e nunca mandam quadro,
+   * e 10 fluxos presos sobrecarregam o DVR.
+   */
+  readonly cloudSnapshots = this.cloud;
+
+  /** Nuvem: endereço da ponte de vídeo ao vivo do celular de casa (vazio = só fotos). */
+  liveUrl = '';
+
+  /** Vídeo ao vivo pelo celular de casa em vez das fotos da nuvem. */
+  get useLive(): boolean {
+    return this.cloud && !!this.liveUrl;
+  }
+  /** Foto atual de cada canal (muda só quando aquele canal é atualizado). */
+  private snapshotTicks = new Map<number, number>();
+  /** Canais com foto pedida e ainda não chegada: nunca pede de novo antes (não acumula no DVR). */
+  private snapshotPending = new Map<number, number>();
+  /** Quando a foto do canal falhou por último (câmera sem sinal no DVR). */
+  private snapshotFailedAt = new Map<number, number>();
+  private static readonly SNAPSHOT_RETRY_MS = 30000;
+  private snapshotCursor = 0;
+  private snapshotBeat = 0;
+  private snapshotTimer?: ReturnType<typeof setInterval>;
+  /** Rodízio: uma câmera do mosaico por vez (10 câmeras ≈ cada uma a cada 6 s); a aberta, a cada ~1,2 s. */
+  private static readonly SNAPSHOT_STEP_MS = 600;
 
   mjpegUrl(camera: CameraRecord, quality: StreamQuality): string {
+    if (this.cloudSnapshots) {
+      const tick = this.snapshotTicks.get(camera.channel);
+      // sem vez no rodízio ainda: nenhuma imagem pedida (não dispara 10 pedidos juntos)
+      return tick ? withToken(`${luckyBase()}/cam/${camera.channel}/snapshot?n=${tick}`) : '';
+    }
     return withToken(`${luckyBase()}/cam/${camera.channel}/${quality}`);
+  }
+
+  private refreshSnapshot(channel: number): void {
+    const since = this.snapshotPending.get(channel);
+    // pedido sem resposta há 15 s (imagem saiu da tela, rede caiu): libera
+    if (since !== undefined && Date.now() - since < 15000) return;
+    this.snapshotPending.set(channel, Date.now());
+    this.snapshotTicks.set(channel, (this.snapshotTicks.get(channel) ?? 0) + 1);
+  }
+
+  /** Pausa geral: para vídeo e fotos sem apagar nada (fica salva neste aparelho). */
+  camerasPaused = (() => { try { return localStorage.getItem('lucky.cameras.paused') === '1'; } catch { return false; } })();
+
+  toggleCamerasPaused(): void {
+    this.camerasPaused = !this.camerasPaused;
+    try { this.camerasPaused ? localStorage.setItem('lucky.cameras.paused', '1') : localStorage.removeItem('lucky.cameras.paused'); } catch { /* sem armazenamento */ }
+    if (this.camerasPaused) {
+      // fecha os fluxos já abertos; as telas mostram "Câmeras pausadas"
+      for (const video of [...this.players.keys()]) this.detachPlayer(video);
+      this.playing.clear();
+      this.snapshotPending.clear();
+    }
+    this.changeDetector.detectChanges();
+  }
+
+  private snapshotStep(): void {
+    if (document.visibilityState !== 'visible' || this.camerasPaused || this.useLive) return;
+    const before = [...this.snapshotTicks.values()].reduce((sum, tick) => sum + tick, 0);
+    const open = this.selectedCamera;
+    // a câmera aberta em tela cheia tem prioridade (um passo sim, outro não)
+    if (open && this.snapshotBeat++ % 2 === 0) this.refreshSnapshot(open.channel);
+    else if (!open) {
+      // só as câmeras da página na tela; a que falhou (sem sinal) espera 30 s para tentar de novo
+      const now = Date.now();
+      const list = this.visibleCameras.filter((camera) => now - (this.snapshotFailedAt.get(camera.channel) ?? 0) > CameraMonitorComponent.SNAPSHOT_RETRY_MS);
+      if (list.length) {
+        this.snapshotCursor = (this.snapshotCursor + 1) % list.length;
+        this.refreshSnapshot(list[this.snapshotCursor].channel);
+      }
+    }
+    const after = [...this.snapshotTicks.values()].reduce((sum, tick) => sum + tick, 0);
+    if (after !== before) this.changeDetector.detectChanges();
+  }
+
+  /** A foto chegou (ou falhou): libera o canal para o próximo pedido. */
+  onSnapshotDone(channel: number, failed = false): void {
+    this.snapshotPending.delete(channel);
+    if (failed) this.snapshotFailedAt.set(channel, Date.now());
+    else this.snapshotFailedAt.delete(channel);
+  }
+
+  /** Nuvem: liga o rodízio de fotos (a primeira foto de cada câmera também entra na fila). */
+  private watchCloudStream(): void {
+    if (!this.cloudSnapshots || this.snapshotTimer) return;
+    this.snapshotTimer = setInterval(() => this.snapshotStep(), CameraMonitorComponent.SNAPSHOT_STEP_MS);
   }
 
   onDetailImage(image: HTMLImageElement): void {
@@ -959,8 +1107,9 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   }
 
   streamUrl(camera: CameraRecord, quality: StreamQuality): string {
-    if (LivePlayer.supported()) return withToken(`${luckyBase().replace(/^http/, 'ws')}/live/${camera.channel}/${quality}`);
-    return withToken(`${this.bridgeUrl}/hls/${camera.channel}/${quality}/index.m3u8`);
+    const base = this.useLive ? this.liveUrl : this.videoUrl;
+    if (LivePlayer.supported()) return withToken(`${base.replace(/^http/, 'ws')}/live/${camera.channel}/${quality}`);
+    return withToken(`${base}/hls/${camera.channel}/${quality}/index.m3u8`);
   }
 
   // ---------- Locais (casas) ----------
@@ -969,7 +1118,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   openSiteForm(site?: SiteInfo): void {
     this.siteForm = site
       ? { slot: site.slot, name: site.name, host: site.host, rtspPort: site.rtspPort, username: site.username, password: '', channelCount: site.channelCount, streamType: site.defaultQuality === 'hd' ? 'main' : 'sub' }
-      : { name: this.sites.length ? `Casa ${this.sites.length + 1}` : 'Minha casa', host: '', rtspPort: CLOUD ? 8080 : 554, username: 'admin', password: '', channelCount: 4, streamType: 'sub' };
+      : { name: this.sites.length ? `Casa ${this.sites.length + 1}` : 'Minha casa', host: this.cloud && this.tunnelPhone?.online ? '192.168.1.12' : '', rtspPort: this.cloud ? (this.tunnelPhone?.online ? 3389 : 8080) : 554, username: 'admin', password: '', channelCount: 4, streamType: 'sub' };
     this.siteFormError = '';
     this.showPassword = false;
     this.settingsOpen = true;
@@ -985,7 +1134,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     this.connecting = true;
     this.siteFormError = '';
     try {
-      const response = await firstValueFrom(this.http.post<CameraBridgeStatus & { site: SiteInfo }>(`${this.bridgeUrl}/configure`, {
+      const response = await firstValueFrom(this.http.post<CameraBridgeStatus & { site: SiteInfo }>(`${this.videoUrl}/configure`, {
         slot: form.slot,
         name: form.name.trim(),
         host: form.host.trim(),
@@ -1022,7 +1171,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
     if (!confirmed) return;
     this.connecting = true;
     try {
-      const response = await firstValueFrom(this.http.post<CameraBridgeStatus>(`${this.bridgeUrl}/disconnect?site=${site.slot}`, {}));
+      const response = await firstValueFrom(this.http.post<CameraBridgeStatus>(`${this.videoUrl}/disconnect?site=${site.slot}`, {}));
       for (const video of [...this.players.keys()]) this.detachPlayer(video);
       this.closeDetails();
       if (this.siteFilter === site.slot) this.siteFilter = 'all';
@@ -1077,7 +1226,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
   }
 
   private refreshBridgeStatus(): void {
-    this.http.get<CameraBridgeStatus>(`${this.bridgeUrl}/status`).subscribe({
+    this.http.get<CameraBridgeStatus>(`${this.videoUrl}/status`).subscribe({
       next: (status) => {
         this.applyBridgeStatus(status);
         this.changeDetector.detectChanges();
@@ -1107,6 +1256,14 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
 
   private applyBridgeStatus(status: CameraBridgeStatus): void {
     this.bridgeOnline = true;
+    this.tunnelPhone = status.bridge ?? null;
+    // a ponte ao vivo do celular mudou de endereço (túnel novo) ou caiu: refaz os players
+    const live = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(status.live ?? '') ? status.live! : '';
+    if (this.cloud && live !== this.liveUrl) {
+      for (const video of [...this.players.keys()]) this.detachPlayer(video);
+      this.playing.clear();
+      this.liveUrl = live;
+    }
     this.sites = status.sites ?? [];
     if (this.siteFilter !== 'all' && !this.sites.some((site) => site.slot === this.siteFilter)) this.siteFilter = 'all';
     if (!status.configured) {
@@ -1115,6 +1272,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
       return;
     }
     this.configured = true;
+    this.watchCloudStream();
     const states = new Map(status.channels.map((channel) => [channel.channel, channel]));
     // Recria só se o conjunto de câmeras mudou (novo local, canais); senão atualiza no lugar
     // para não perder ordem, players e seleção a cada consulta.
@@ -1264,6 +1422,11 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
       if (stored.labels && typeof stored.labels === 'object') this.labels = stored.labels;
       this.countsExpanded = stored.countsExpanded === true;
       if (stored.markMode === 'off' || stored.markMode === 'moving' || stored.markMode === 'all') this.markMode = stored.markMode;
+      // celular das câmeras escolhido em outro aparelho: passa a usar o mesmo (recarrega uma vez)
+      if (typeof stored.cameraBridge === 'string' && cleanCameraBridge(stored.cameraBridge) !== cleanCameraBridge(cameraBridgeAddress())) {
+        saveCameraBridge(stored.cameraBridge);
+        location.reload();
+      }
     } catch { /* preferência inválida: mantém o padrão */ }
   }
 
@@ -1277,6 +1440,7 @@ export class CameraMonitorComponent implements OnInit, AfterViewChecked, OnDestr
       labels: this.labels,
       countsExpanded: this.countsExpanded,
       markMode: this.markMode,
+      cameraBridge: cameraBridgeAddress(),
     };
   }
 

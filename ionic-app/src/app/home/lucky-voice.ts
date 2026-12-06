@@ -1,6 +1,6 @@
 // Voz do LUCKY gerada no próprio aparelho (versão online, sem PC):
 // Piper (mesmos modelos pt-BR do PC) via WebAssembly + os mesmos efeitos do FFmpeg refeitos em JS/Web Audio.
-import type { VoiceSettings } from './auron-voice-settings.component';
+import type { VoiceSettings } from './lucky-voice-settings.component';
 
 const PHONEMIZE_JS = 'assets/piper/piper-DeOu3H9E.js';
 const PHONEMIZE_WASM = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize';
@@ -266,15 +266,30 @@ function wav(samples: Float32Array, rate: number): Blob {
 // ---------- Texto: pronúncias e o nome "LUCKY" (igual à ponte) ----------
 const escapeRe = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * Onde a palavra vale: palavra/sigla só inteira ("IA" não troca dentro de "dIA"); símbolo vale
+ * colado em qualquer coisa ("50%", "21°C").
+ */
+export function sayPattern(word: string): RegExp {
+  const left = /^[\p{L}\d]/u.test(word) ? '(^|[^\\p{L}\\d])' : '()';
+  const right = /[\p{L}\d]$/u.test(word) ? '(?=$|[^\\p{L}\\d])' : '';
+  return new RegExp(`${left}${escapeRe(word)}${right}`, 'giu');
+}
+
+/** símbolo vira palavra separada: "50%" → "50 por cento" */
+export function sayReplacement(word: string, say: string): string {
+  return /^[\p{L}\d]/u.test(word) && /[\p{L}\d]$/u.test(word) ? say : ` ${say} `;
+}
+
 export function prepareText(text: string, settings: VoiceSettings, words: Record<string, string>): string {
   const rules = Object.entries(words).filter(([word, say]) => word && say)
     .sort((a, b) => b[0].length - a[0].length)
-    .map(([word, say]) => [new RegExp(`(^|[^\\p{L}\\d])${escapeRe(word)}(?=$|[^\\p{L}\\d])`, 'giu'), say] as const);
+    .map(([word, say]) => [sayPattern(word), sayReplacement(word, say)] as const);
   const pronounced = rules.reduce((out, [pattern, say]) => out.replace(pattern, (_m, before: string) => `${before}${say}`), String(text));
   return pronounced.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/\b(LUCKY|KYRO|AURON)\b/gi, settings.nameSay || 'Lúqui')
+    .replace(/\b(LUCKY|KYRO|LUCKY)\b/gi, settings.nameSay || 'Lúqui')
     .replace(/\bLucky\b/gi, 'Lúqui')
-    .replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+    .replace(/\s+/g, ' ').replace(/ ([.,!?;:])/g, '$1').trim().slice(0, MAX_TEXT);
 }
 
 export interface VoiceClip { samples: Float32Array; rate: number }

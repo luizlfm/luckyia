@@ -1,0 +1,117 @@
+<div class="nw">
+  <!-- categorias e busca -->
+  <div class="bar">
+    <form class="search" (ngSubmit)="search()">
+      <ion-icon name="search" aria-hidden="true"></ion-icon>
+      <input name="q" [(ngModel)]="query" placeholder="Buscar notícias (ex.: Arcos MG, Cruzeiro, dólar)" autocomplete="off" />
+      @if (searched) { <button type="button" class="x" aria-label="Limpar busca" (click)="clearSearch()"><ion-icon name="close" aria-hidden="true"></ion-icon></button> }
+    </form>
+    <div class="chips" role="tablist" aria-label="Categorias">
+      @for (t of topics; track t.id) {
+        <button type="button" role="tab" class="chip" [style.--tone]="topicTone(t.id)" [class.on]="!searched && topic === t.id" [attr.aria-selected]="!searched && topic === t.id" (click)="pick(t.id)">
+          <ion-icon [name]="t.icon" aria-hidden="true"></ion-icon>{{ t.id === 'cidade' && city ? city : t.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="head">
+    <h2>{{ title }}</h2>
+    @if (updatedAt) { <small>Atualizado {{ ago(updatedAt) }}</small> }
+    <span class="sp"></span>
+    @if (items.length) { <button type="button" class="act" (click)="readHeadlines()"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon>Ouvir manchetes</button> }
+    <button type="button" class="act icon" aria-label="Atualizar" title="Atualizar" (click)="load(false, true)"><ion-icon name="refresh" [class.spin]="loading" aria-hidden="true"></ion-icon></button>
+  </div>
+
+  @if (loading && !items.length) {
+    <!-- carregando (as fotos também) -->
+    <div class="sk-hero card"><span class="sk-img"></span><div class="sk-txt"><i></i><i></i><i class="short"></i></div></div>
+    <div class="cards">
+      @for (i of [1, 2, 3, 4]; track i) { <div class="card sk-row"><span class="sk-img"></span><div class="sk-txt"><i></i><i class="short"></i></div></div> }
+    </div>
+  } @else if (error && !items.length) {
+    <div class="card empty"><ion-icon name="newspaper-outline" aria-hidden="true"></ion-icon><p>{{ error }}</p><button type="button" class="act" (click)="load()"><ion-icon name="refresh" aria-hidden="true"></ion-icon>Tentar de novo</button></div>
+  } @else {
+    <!-- destaque: foto ocupando o card e título por cima (grande à esquerda, dois empilhados à direita) -->
+    @if (withPhoto.length) {
+      <div class="top" [class.solo]="withPhoto.length === 1">
+        @for (n of withPhoto.slice(0, 3); track n.link; let i = $index) {
+          <article class="card ov" [style.--tone]="toneOf(n.section)" [class.big]="i === 0" tabindex="0" role="link" (click)="open(n)" (keydown.enter)="open(n)">
+            <img [src]="n.image" alt="" referrerpolicy="no-referrer" (error)="dropPhoto(n)" />
+            <div class="ov-txt">
+              @if (n.section) { <span class="tagline">{{ n.section }}</span> }
+              <span class="ov-src">{{ n.source }} · {{ ago(n.at) }}</span>
+              <h3>{{ n.title }}</h3>
+              @if (i === 0 && n.related.length) {
+                <ul class="ov-rel">@for (r of n.related.slice(0, 2); track r.title) { <li>{{ r.title }}</li> }</ul>
+              } @else if (i === 0 && n.summary) {
+                <p class="ov-sum">{{ n.summary }}</p>
+              }
+            </div>
+            <button type="button" class="mini ov-say" aria-label="Ouvir" title="Ouvir" (click)="readOne(n, $event)"><ion-icon name="volume-high-outline" aria-hidden="true"></ion-icon></button>
+          </article>
+        }
+      </div>
+    }
+
+    <!-- Destaques: blocos por segmento (Brasil, Mundo, Economia, Esportes…), cada um na sua cor -->
+    @if (bySegment) {
+      @for (g of segments; track g.id) {
+        <section class="seg" [style.--tone]="g.tone">
+          <header class="seg-h">
+            <h4><ion-icon [name]="g.icon" aria-hidden="true"></ion-icon>{{ g.label }}</h4>
+            <button type="button" class="seg-more" (click)="pick(g.id)">Ver mais<ion-icon name="chevron-forward" aria-hidden="true"></ion-icon></button>
+          </header>
+          <div class="feed">
+            @for (n of g.items; track n.link) {
+              <article class="mini-card" [style.--tone]="g.tone" tabindex="0" role="link" (click)="open(n)" (keydown.enter)="open(n)">
+                <span class="thumb"><img [src]="n.image" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="dropPhoto(n)" /></span>
+                <span class="mc-txt">
+                  @if (n.section) { <span class="tagline">{{ n.section }}</span> }
+                  <h3>{{ n.title }}</h3>
+                  <small>{{ ago(n.at) }} · {{ n.source }}</small>
+                </span>
+              </article>
+            }
+          </div>
+        </section>
+      }
+    } @else if (withPhoto.length > 3) {
+      <!-- categoria aberta: cards pequenos em 3 colunas -->
+      <section class="feed boxed">
+        @for (n of withPhoto.slice(3); track n.link) {
+          <article class="mini-card" [style.--tone]="toneOf(n.section)" tabindex="0" role="link" (click)="open(n)" (keydown.enter)="open(n)">
+            <span class="thumb"><img [src]="n.image" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="dropPhoto(n)" /></span>
+            <span class="mc-txt">
+              @if (n.section) { <span class="tagline">{{ n.section }}</span> }
+              <h3>{{ n.title }}</h3>
+              <small>{{ ago(n.at) }} · {{ n.source }}</small>
+            </span>
+          </article>
+        }
+      </section>
+    }
+
+    <!-- colunas numeradas (estilo "mais lidas") -->
+    @if (columns.length) {
+      <section class="cols" [class.titled]="!!columns[0].title">
+        @if (!columns[0].title) { <h4 class="cols-h"><ion-icon name="list-outline" aria-hidden="true"></ion-icon>Mais notícias</h4> }
+        <div class="cols-grid">
+          @for (c of columns; track c.tone) {
+            <div class="col" [attr.data-tone]="c.tone">
+              @if (c.title) { <h4>{{ c.title }}</h4> }
+              <ol>
+                @for (n of c.items; track n.link; let i = $index) {
+                  <li [style.--tone]="toneOf(n.section)" [class.first]="i === 0 && !!c.title" tabindex="0" role="link" (click)="open(n)" (keydown.enter)="open(n)">
+                    <span class="num">{{ c.start + i }}</span>
+                    <span class="t">{{ n.title }}<small>{{ n.section ? n.section + ' · ' : '' }}{{ n.source }} · {{ ago(n.at) }}</small></span>
+                  </li>
+                }
+              </ol>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

@@ -53,7 +53,7 @@ h2 {
 
   li {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 10px;
     padding: 12px;
@@ -118,7 +118,7 @@ button {
 
 .report-row {
   display: grid;
-  grid-template-columns: 28px 1fr;
+  grid-template-columns: 28px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
   padding: 8px 10px;

@@ -1,0 +1,24 @@
+<div class="apps">
+  <nav class="tabs" role="tablist" aria-label="Aplicativos">
+    @for (t of tabs; track t.id) {
+      <button type="button" role="tab" class="tab" [class.on]="hub.tab === t.id" [attr.aria-selected]="hub.tab === t.id" (click)="open(t.id)">
+        @if (t.logo && !brokenLogos.has(t.id)) { <img [src]="t.logo" alt="" (error)="brokenLogos.add(t.id)" /> }
+        @else { <ion-icon [name]="t.icon || (t.id === 'mapas' ? 'map' : 'apps')" [style.color]="t.color" aria-hidden="true"></ion-icon> }
+        <span>{{ t.label }}</span>
+        @if (t.id === 'radios' && hub.radioPlaying) { <i class="live" aria-label="tocando"></i> }
+      </button>
+    }
+  </nav>
+
+  <div class="body">
+    @switch (hub.tab) {
+      @case ('spotify') { <app-apps-spotify></app-apps-spotify> }
+      @case ('youtube') { <app-apps-youtube></app-apps-youtube> }
+      @case ('mapas') { <app-apps-maps></app-apps-maps> }
+      @case ('radios') { <app-apps-radio></app-apps-radio> }
+      @case ('clima') { <app-apps-weather></app-apps-weather> }
+      @case ('noticias') { <app-apps-news></app-apps-news> }
+      @case ('pc') { <app-apps-pc></app-apps-pc> }
+    }
+  </div>
+</div>

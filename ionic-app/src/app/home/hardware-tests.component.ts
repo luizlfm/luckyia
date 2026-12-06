@@ -14,7 +14,7 @@ import {
 type TestState = 'idle' | 'running' | 'ok' | 'fail';
 type Answer = 'yes' | 'no' | null;
 
-const STORAGE_KEY = 'auron.hardwareAnswers.v1';
+const STORAGE_KEY = 'lucky.hardwareAnswers.v1';
 
 @Component({
   selector: 'app-hardware-tests',
@@ -100,7 +100,7 @@ export class HardwareTestsComponent {
     if (this.states.ping === 'fail') {
       return {
         tone: 'bad',
-        text: 'Sem resposta do Arduino. Grave o sketch auron_teste_lcd e mantenha a ponte aberta.',
+        text: 'Sem resposta do Arduino. Grave o sketch lucky_teste_lcd e mantenha a ponte aberta.',
       };
     }
     if (this.states.selftest === 'fail' && this.selfTestProblems.length) {

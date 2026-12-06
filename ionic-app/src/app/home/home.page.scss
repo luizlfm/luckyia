@@ -356,7 +356,7 @@ footer {
   border-radius: 50%;
   background: conic-gradient(#2779ed 0 31%, #21c7d4 31% 68%, #485bdd 68% 96%, #202c3b 96% 100%);
   &.online { background: conic-gradient(#24c79a 0 34%, #3185ee 34% 72%, #43d5d3 72% 98%, #202c3b 98% 100%); }
-  > div { display: grid; place-content: center; width: 60px; height: 60px; border-radius: 50%; background: #0b1320; text-align: center; }
+  > div { display: grid; place-content: center; width: 60px; height: 60px; border-radius: 50%; background: #0b1320; text-align: center; flex-shrink: 0; }
   strong { color: #edf4fa; font: 600 0.9rem 'Space Grotesk', sans-serif; }
   small { color: #8091a4; font-size: 0.49rem; }
 }
@@ -364,7 +364,7 @@ footer {
 .overview-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 22px; color: #9aabbb; font-size: 0.55rem; span { display: flex; align-items: center; gap: 6px; } strong { color: #bdc9d5; font-size: 0.53rem; font-weight: 500; text-align: right; } }
 .status-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #2dc89a; box-shadow: 0 0 7px rgba(45, 200, 154, 0.5); }
 .status-dot.pending { background: #dba34c; box-shadow: 0 0 7px rgba(219, 163, 76, 0.35); }
-.sidebar-user { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 3px 1px; border-top: 1px solid var(--line); .user-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #23384e; color: #b7d9e8; font: 600 0.68rem 'Space Grotesk', sans-serif; } span:nth-child(2) { display: grid; gap: 2px; min-width: 0; } strong { color: #d8e2eb; font-size: 0.57rem; font-weight: 600; } small { color: #77899c; font-size: 0.5rem; } ion-icon { margin-left: auto; color: #78889a; font-size: 12px; } }
+.sidebar-user { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 3px 1px; border-top: 1px solid var(--line); .user-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #23384e; color: #b7d9e8; font: 600 0.68rem 'Space Grotesk', sans-serif; flex-shrink: 0; } span:nth-child(2) { display: grid; gap: 2px; min-width: 0; } strong { color: #d8e2eb; font-size: 0.57rem; font-weight: 600; } small { color: #77899c; font-size: 0.5rem; } ion-icon { margin-left: auto; color: #78889a; font-size: 12px; } }
 .console-main { min-width: 0; }
 .topbar { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 58px; padding: 0 20px; border-bottom: 1px solid var(--line); background: rgba(7, 12, 20, 0.95); backdrop-filter: blur(12px); }
 .topbar-title { display: grid; gap: 2px; strong { color: #e7eef6; font: 600 0.75rem 'Space Grotesk', sans-serif; } small { color: #718296; font-size: 0.54rem; } }
@@ -404,12 +404,12 @@ footer {
 
 .app-frame { position: relative; width: 100%; height: 100dvh; min-height: 0; overflow: hidden; background: #020a15; }
 /* LUCKY compacto: fixo no espaço livre do cabeçalho, sempre ativo nas outras telas. */
-.auron-host.compact { position: fixed; z-index: 40; top: 22px; right: 210px; width: clamp(360px, 40vw, 700px); }
-@media (max-width: 1500px) { .auron-compact .brand-heading { display: none; } }
-@media (max-width: 1100px) { .auron-host.compact { right: 160px; width: clamp(320px, 52vw, 560px); } }
+.lucky-host.compact { position: fixed; z-index: 40; top: 22px; right: 210px; width: clamp(360px, 40vw, 700px); }
+@media (max-width: 1500px) { .lucky-compact .brand-heading { display: none; } }
+@media (max-width: 1100px) { .lucky-host.compact { right: 160px; width: clamp(320px, 52vw, 560px); } }
 @media (max-width: 760px) {
   /* Celular: barra flutuante embaixo, acima do conteúdo. */
-  .auron-host.compact { top: auto; right: 10px; bottom: 10px; left: 10px; width: auto; }
+  .lucky-host.compact { top: auto; right: 10px; bottom: 10px; left: 10px; width: auto; }
 }
 
 .brand-header { position: absolute; z-index: 20; top: 0; right: 0; left: 0; display: flex; align-items: center; box-sizing: border-box; gap: 24px; height: 112px; min-height: 112px; padding: 4px 22px; border-bottom: 1px solid rgba(0, 174, 255, 0.45); background: linear-gradient(110deg, #03101f 0%, #061629 55%, #020b17 100%); }
@@ -484,11 +484,11 @@ footer {
 .detail-close:hover { border-color: #22d3ee; color: #fff; }
 .detail-body { padding: 16px 20px; overflow-y: auto; }
 .detail-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 900px) { .detail-cols { grid-template-columns: 1fr; } .detail-scrim { padding: 0; } .detail-modal { max-height: 100dvh; border-radius: 0; } }
+@media (max-width: 900px) { .detail-cols { grid-template-columns: minmax(0, 1fr); } .detail-scrim { padding: 0; } .detail-modal { max-height: 100dvh; border-radius: 0; } }
 /* Arduino offline: o selo fica maior e aparece o botão Conectar → barra do LUCKY anda para a esquerda (sem sobrepor) */
-.arduino-off .auron-host.compact { right: 330px; width: clamp(340px, 36vw, 640px); }
-@media (max-width: 1100px) { .arduino-off .auron-host.compact { right: 250px; width: clamp(300px, 44vw, 520px); } }
-@media (max-width: 760px) { .arduino-off .auron-host.compact { right: 10px; width: auto; } }
+.arduino-off .lucky-host.compact { right: 330px; width: clamp(340px, 36vw, 640px); }
+@media (max-width: 1100px) { .arduino-off .lucky-host.compact { right: 250px; width: clamp(300px, 44vw, 520px); } }
+@media (max-width: 760px) { .arduino-off .lucky-host.compact { right: 10px; width: auto; } }
 
 /* ===== Celular (≤760px): header próprio, não afeta o web ===== */
 @media (max-width: 760px) {
@@ -496,7 +496,7 @@ footer {
   .brand-header > .menu-toggle { width: 40px; height: 40px; border-radius: 10px; font-size: 22px; }
   .brand-lockup { width: 92px; }
   .brand-divider { height: 34px; margin: 0; }
-  .auron-compact .brand-heading,
+  .lucky-compact .brand-heading,
   .brand-heading { display: block; flex: 1; min-width: 0; }
   .brand-heading p { margin: 0; font-size: 0.58rem; letter-spacing: 0.14em; }
   .brand-heading h1 { overflow: hidden; font-size: 1.02rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -511,7 +511,7 @@ footer {
 }
 @media (max-width: 760px) {
   /* espaço para a barra flutuante do LUCKY não cobrir o fim da tela */
-  .auron-compact .page-content { padding-bottom: 100px; }
+  .lucky-compact .page-content { padding-bottom: 100px; }
 }
 @media (max-width: 760px) {
   /* bolinha de status centralizada (texto oculto não ocupa espaço) */
@@ -525,7 +525,7 @@ footer {
   .brand-header > .menu-toggle { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid rgba(99, 145, 185, 0.26); border-radius: 10px; background: #0b1c2d; color: #dceaf5; font-size: 21px; }
   .brand-lockup { width: 96px; }
   .brand-divider { height: 30px; }
-  .auron-compact .brand-heading, .brand-heading { display: flex; align-items: baseline; gap: 10px; flex: 1; min-width: 0; }
+  .lucky-compact .brand-heading, .brand-heading { display: flex; align-items: baseline; gap: 10px; flex: 1; min-width: 0; }
   .brand-heading p { margin: 0; font-size: 0.6rem; }
   .brand-heading h1 { font-size: 1.05rem; white-space: nowrap; }
   .brand-heading span { display: none; }
@@ -536,8 +536,8 @@ footer {
   .sidebar { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: 240px; height: 100dvh; padding-top: 14px; transform: translateX(-105%); transition: transform 190ms ease; box-shadow: 16px 0 42px rgba(0, 0, 0, 0.45); &.open { transform: translateX(0); } }
   .sidebar-scrim { position: fixed; z-index: 25; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: rgba(0, 0, 0, 0.58); }
   .page-content { padding: 10px 14px 16px; }
-  .auron-compact .page-content { padding-bottom: 80px; }
-  .auron-host.compact, .arduino-off .auron-host.compact { top: auto; right: 12px; bottom: 8px; left: auto; width: min(460px, 60vw); }
+  .lucky-compact .page-content { padding-bottom: 80px; }
+  .lucky-host.compact, .arduino-off .lucky-host.compact { top: auto; right: 12px; bottom: 8px; left: auto; width: min(460px, 60vw); }
 }
 
 /* ===== Tablets (761–1100px de largura ou tela baixa): header compacto, mais espaço para o conteúdo ===== */
@@ -550,7 +550,16 @@ footer {
   .brand-heading span { display: none; }
   .header-connection { padding: 7px 12px; font-size: 0.78rem; }
   .console-shell { top: 68px; }
-  .auron-host.compact { top: 12px; }
+  /* barra do LUCKY (56px) cabe inteira no cabeçalho de 68px, sem invadir os cards */
+  .lucky-host.compact { top: 6px; }
+  /* botão do player centralizado no cabeçalho (não passa da linha de baixo) */
+  .player-toggle { top: 50% !important; transform: translateY(-50%); height: 38px; }
+}
+/* notebook (1101–1500px): o texto do Arduino sai do cabeçalho e o "Esconder player" vira só ícone, para não encavalar com a barra do LUCKY */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  .brand-heading span { display: none; }
+  .player-toggle { width: 40px; padding: 0; justify-content: center; }
+  .player-toggle span { display: none; }
 }
 
 /* Medidas do cabeçalho/espaçamento para o Início caber exatamente na tela (lidas pelo LUCKY) */
@@ -560,8 +569,8 @@ footer {
 @media (min-width: 761px) and (max-width: 1100px), (min-width: 761px) and (max-height: 820px) and (min-height: 521px) { .app-frame { --hdr: 68px; } }
 @media (orientation: landscape) and (max-height: 520px) { .app-frame { --hdr: 52px; --pad: 26px; } }
 
-/* Tablet em pé (761–900px): menu vira gaveta para sobrar largura */
-@media (min-width: 761px) and (max-width: 900px) {
+/* Tablet (761–900px, e deitado até 1100px): menu vira gaveta para sobrar largura */
+@media (min-width: 761px) and (max-width: 1100px), (min-width: 761px) and (max-width: 1500px) and (pointer: coarse) {
   .brand-header > .menu-toggle { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid rgba(99, 145, 185, 0.26); border-radius: 10px; background: #0b1c2d; color: #dceaf5; font-size: 21px; }
   .console-shell { display: block; }
   .console-main { height: 100%; }
@@ -572,7 +581,7 @@ footer {
 /* ===== Login: splash enquanto confere a sessão; usuário e "Sair" no menu ===== */
 .auth-splash { display: grid; place-items: center; align-content: center; gap: 22px; height: 100dvh; background: #020a15; }
 .auth-splash img { width: min(300px, 70vw); filter: drop-shadow(0 0 22px rgba(34, 211, 238, 0.35)); }
-.auth-spin { width: 30px; height: 30px; border: 3px solid rgba(34, 211, 238, 0.2); border-top-color: #22d3ee; border-radius: 50%; animation: auth-spin 0.8s linear infinite; }
+.auth-spin { width: 30px; height: 30px; border: 3px solid rgba(34, 211, 238, 0.2); border-top-color: #22d3ee; border-radius: 50%; animation: auth-spin 0.8s linear infinite; flex-shrink: 0; }
 @keyframes auth-spin { to { transform: rotate(360deg); } }
 .user-box { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 10px 4px 8px; border-top: 1px solid rgba(0, 167, 229, 0.2); }
 .user-box + .sidebar-promo { margin-top: 0; }
@@ -602,7 +611,7 @@ footer {
 /* player global no rodape: as telas encolhem para nao ficar atras dele */
 .console-shell { bottom: var(--dock-h, 0px); transition: bottom 0.2s ease; }
 /* sem o selo "Arduino online" no topo: a barra do LUCKY encosta na direita */
-@media (min-width: 761px) { .auron-host.compact { right: 22px; } }
+@media (min-width: 761px) { .lucky-host.compact { right: 22px; } }
 
 /* celular/tablet: menu lateral por cima das barras de baixo (LUCKY e player) e usuário no topo do menu */
 @media (max-width: 1024px) {
@@ -623,8 +632,31 @@ footer {
 @keyframes dt-blink { 50% { opacity: 0.3; } }
 /* no computador a barra do LUCKY fica no topo à direita: o botão vai para a esquerda dela */
 @media (min-width: 761px) { .player-toggle { position: absolute; top: 34px; right: calc(clamp(360px, 40vw, 700px) + 40px); } }
-@media (min-width: 761px) and (max-width: 1100px) { .player-toggle span { display: none; } .player-toggle { right: calc(clamp(320px, 52vw, 560px) + 36px); } }
+@media (min-width: 761px) and (max-width: 1100px) { .player-toggle span { display: none; } .player-toggle { width: 38px; padding: 0; justify-content: center; right: calc(clamp(330px, 58vw, 580px) + 34px); } .lucky-host.compact, .arduino-off .lucky-host.compact { width: clamp(330px, 58vw, 580px); } .brand-heading, .lucky-compact .brand-heading, .brand-divider { display: none !important; } }
 @media (max-width: 760px) { .player-toggle { width: 40px; padding: 0; justify-content: center; span { display: none; } } }
 /* player escondido: botão apagado (fica claro que dá para mostrar de novo) */
 .player-toggle:not(.on) { border-style: dashed; background: transparent; color: #7891a8; box-shadow: none; ion-icon { color: #7891a8; } }
+.player-toggle .pt-logo { width: 20px; height: 20px; object-fit: contain; }
+.player-toggle ion-icon.radio { color: #f59e0b; }
+.player-toggle:not(.on) .pt-logo { opacity: 0.7; }
+
+
+/* Mapas no computador: a tela cabe entre o topo e o player do rodapé (nada fica cortado atrás dele);
+   o painel da esquerda rola por dentro e o mapa ocupa toda a altura que sobra. */
+/* (tablet em pé ≤960px: painel em cima e mapa embaixo, a página rola — nada fica cortado) */
+@media (min-width: 961px) and (min-height: 521px) {
+  .page-content:has(app-apps-maps) { display: flex; flex-direction: column; }
+  .page-content:has(app-apps-maps) > .layout { display: flex; flex: 1; flex-direction: column; align-items: stretch; min-height: 0; }
+  .column.wide:has(app-apps-maps) { flex: 1; min-height: 460px; }
+}
+
+/* Clima no computador: ocupa exatamente o espaço entre o topo e o player (a tela se ajusta sozinha) */
+@media (min-width: 761px) and (min-height: 521px) {
+  .page-content:is(:has(app-apps-weather), :has(app-apps-pc)) { display: flex; flex-direction: column; }
+  .page-content:is(:has(app-apps-weather), :has(app-apps-pc)) > .layout { display: flex; flex: 1; flex-direction: column; align-items: stretch; min-height: 0; }
+  .column.wide:is(:has(app-apps-weather), :has(app-apps-pc)) { flex: 1; min-height: 0; }
+}
+
+/* ícone do botão do player sempre no tamanho certo (não encolhe) */
+.player-toggle .pt-logo { flex: none; width: 22px !important; height: 22px !important; min-width: 22px; }
 

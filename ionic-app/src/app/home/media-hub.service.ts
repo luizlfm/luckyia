@@ -15,7 +15,7 @@ export interface RadioStation {
 }
 
 /** Aba aberta na tela Aplicativos (o LUCKY pode trocar por voz). */
-export type AppsTab = 'spotify' | 'youtube' | 'mapas' | 'radios';
+export type AppsTab = 'spotify' | 'youtube' | 'mapas' | 'radios' | 'clima' | 'noticias' | 'pc';
 
 interface SpotifyPlayerLike {
   connect(): Promise<boolean>;
@@ -31,6 +31,7 @@ interface SpotifyPlayerLike {
 const RADIO_SERVERS = ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://de2.api.radio-browser.info'];
 const FAV_KEY = 'lucky.radio.favorites';
 const VOL_KEY = 'lucky.radio.volume';
+const RESUME_KEY = 'lucky.media.resume';
 
 /**
  * Mídia do LUCKY que continua tocando ao trocar de tela: rádio (áudio do navegador) e o
@@ -43,7 +44,61 @@ export class MediaHubService {
 
   /** Avisa as telas que algo mudou (para redesenhar). */
   readonly changed$ = new BehaviorSubject<number>(0);
-  private bump(): void { this.zone.run(() => this.changed$.next(this.changed$.value + 1)); }
+  private bump(): void { this.saveResume(); this.zone.run(() => this.changed$.next(this.changed$.value + 1)); }
+
+  // ---------- Continuar tocando depois de atualizar a página ----------
+  private resumeSnap = '';
+  private leaving = false;
+  /** Guarda o que está tocando agora (rádio ou Spotify neste aparelho). O YouTube guarda a própria sessão. */
+  private saveResume(): void {
+    if (this.leaving) return;
+    const spotifyHere = !!this.spotifyLocal && !this.spotifyLocal.paused;
+    // restaurando (navegador ainda não deixou tocar): não apaga o que estava guardado
+    if (this.holdSave) {
+      if (!(this.radioPlaying || spotifyHere || this.youtubePlaying)) return;
+      this.holdSave = false;
+    }
+    const snap = this.radioPlaying || this.radioLoading ? { source: 'radio', station: this.station }
+      : spotifyHere ? { source: 'spotify' }
+        : this.youtubePlaying ? { source: 'youtube' } : { source: null };
+    const text = JSON.stringify(snap);
+    if (text === this.resumeSnap) return;
+    this.resumeSnap = text;
+    this.write(RESUME_KEY, { ...snap, at: Date.now() });
+  }
+
+  /** Ao abrir: se a rádio estava tocando, volta a tocar (se o navegador bloquear, volta no 1º toque na tela). */
+  private restorePlaying(): void {
+    const saved = this.read<{ source: string | null; station?: RadioStation | null; at: number } | null>(RESUME_KEY, null);
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { this.leaving = true; });
+    if (!saved || Date.now() - saved.at > 12 * 60 * 60 * 1000) return;
+    if (saved.source === 'radio' || saved.source === 'spotify') {
+      this.holdSave = true;
+      // depois do 1º toque o usuário já está no controle: volta a guardar normalmente
+      this.onFirstGesture(() => setTimeout(() => { this.holdSave = false; this.saveResume(); }, 3000));
+    }
+    if (saved.source === 'radio' && saved.station?.url) {
+      const station = saved.station;
+      this.station = station;
+      this.lastSource = 'radio';
+      setTimeout(() => void this.playRadio(station).then(() => { if (!this.radioPlaying && !this.radioLoading) this.onFirstGesture(() => { if (this.station?.id === station.id && !this.radioPlaying) void this.playRadio(station); }); }), 400);
+    } else if (saved.source === 'spotify') {
+      this.resumeSpotifyHere = true;
+      this.lastSource = 'spotify';
+      setTimeout(() => void this.startSpotifyPlayer(), 1500);
+    }
+  }
+
+  private holdSave = false;
+
+  /** Spotify tocava NESTE aparelho: quando o player "LUCKY" ficar pronto, a música volta para ele. */
+  private resumeSpotifyHere = false;
+
+  onFirstGesture(run: () => void): void {
+    const once = () => { document.removeEventListener('pointerdown', once, true); document.removeEventListener('keydown', once, true); run(); };
+    document.addEventListener('pointerdown', once, true);
+    document.addEventListener('keydown', once, true);
+  }
   private lastTick = 0;
   /** Avisa mudanças frequentes (tempo do vídeo) no máximo 4x por segundo; force = na hora. */
   tick(force = false): void {
@@ -83,6 +138,8 @@ export class MediaHubService {
 
   // ---------- Navegação da tela Aplicativos ----------
   tab: AppsTab = 'spotify';
+  /** pedido de voz "principais notícias": a tela de Notícias lê as manchetes quando carregar */
+  newsSpeak = false;
   openTab(tab: AppsTab): void { this.tab = tab; this.bump(); }
   /** Pedido pendente para o YouTube (ex.: voz "toca no YouTube …" antes da tela abrir). */
   youtubeQuery = '';
@@ -116,6 +173,7 @@ export class MediaHubService {
       this.radioError = 'Essa rádio não abriu agora. Tente outra.';
       this.bump();
     });
+    this.restorePlaying();
   }
 
   private async radioApi<T>(path: string): Promise<T> {
@@ -256,7 +314,27 @@ export class MediaHubService {
           firstValueFrom(this.http.get<{ token: string }>(`${luckyBase()}/spotify/token`)).then((r) => cb(r.token)).catch(() => undefined);
         },
       });
-      player.addListener('ready', (data) => { this.spotifyDeviceId = (data as { device_id: string }).device_id; this.spotifyReady = true; this.spotifyError = ''; this.bump(); });
+      player.addListener('ready', (data) => {
+        this.spotifyDeviceId = (data as { device_id: string }).device_id; this.spotifyReady = true; this.spotifyError = '';
+        // atualizou a página com o Spotify tocando aqui: puxa a música de volta para este aparelho
+        // (não olha o "tocando" do Spotify: logo depois de atualizar ele ainda diz que está tocando
+        // no aparelho antigo — que era esta mesma página — e a música nunca voltava)
+        const otherPlaying = () => this.youtubePlaying || this.radioPlaying || this.radioLoading;
+        if (this.resumeSpotifyHere && !otherPlaying()) {
+          this.resumeSpotifyHere = false;
+          const go = () => { void this.unlockSpotify(); void this.spotifyControl('transfer', this.spotifyDeviceId); };
+          go();
+          // navegador bloqueou o som até um toque: no 1º toque libera o áudio e dá play aqui
+          this.onFirstGesture(() => {
+            if (otherPlaying() || (this.spotifyLocal && !this.spotifyLocal.paused)) return;
+            void this.unlockSpotify().then(() => {
+              if (this.spotifyLocal) void this.spotifyPlayer?.resume().catch(() => go());
+              else go();
+            });
+          });
+        }
+        this.bump();
+      });
       player.addListener('not_ready', () => { this.spotifyReady = false; this.bump(); });
       player.addListener('player_state_changed', (state) => {
         const s = state as { paused: boolean; position: number; duration: number; track_window?: { current_track?: { uri: string } } } | null;

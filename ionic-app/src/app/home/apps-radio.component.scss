@@ -21,13 +21,13 @@
 .live .eqbars i:nth-child(2) { animation-delay: 0.15s; } .live .eqbars i:nth-child(3) { animation-delay: 0.3s; } .live .eqbars i:nth-child(4) { animation-delay: 0.45s; } .live .eqbars i:nth-child(5) { animation-delay: 0.6s; }
 @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 18px; } }
 .now-ctl { display: flex; align-items: center; gap: 8px; }
-.play { display: grid; place-items: center; width: 58px; height: 58px; border: 0; border-radius: 50%; background: var(--acc); color: #1a1205; font-size: 26px; cursor: pointer; box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35); }
+.play { display: grid; place-items: center; width: 58px; height: 58px; border: 0; border-radius: 50%; background: var(--acc); color: #1a1205; font-size: 26px; cursor: pointer; box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35); flex-shrink: 0; }
 .play:disabled, .ic:disabled { opacity: 0.4; cursor: default; }
-.ic { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg2); color: #e6eef6; font-size: 18px; cursor: pointer; }
+.ic { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg2); color: #e6eef6; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 .ic.fav, .st-fav.fav { color: #f43f5e; }
 .vol { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .vol input { width: 110px; accent-color: var(--acc); }
-.spin { width: 22px; height: 22px; border: 3px solid rgba(0, 0, 0, 0.25); border-top-color: #1a1205; border-radius: 50%; animation: spin 0.8s linear infinite; }
+.spin { width: 22px; height: 22px; border: 3px solid rgba(0, 0, 0, 0.25); border-top-color: #1a1205; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
 
 .search { position: relative; display: flex; gap: 8px; }
 .search ion-icon { position: absolute; top: 12px; left: 14px; color: var(--muted); }
@@ -45,7 +45,7 @@ h4 ion-icon { color: var(--acc); }
 .favs { display: grid; grid-auto-flow: column; grid-auto-columns: 104px; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .fav-item { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; cursor: pointer; }
 .fav-item.on { border-color: var(--acc); }
-.fav-item img, .fav-item .logo { width: 56px; height: 56px; border-radius: 50%; }
+.fav-item img, .fav-item .logo { width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; }
 .fav-item img { background: #fff; object-fit: contain; }
 .fav-item strong { max-width: 100%; overflow: hidden; font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -60,7 +60,7 @@ h4 ion-icon { color: var(--acc); }
 .st-info strong, .st-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-info strong { font-size: 0.88rem; }
 .st-info small { color: var(--muted); font-size: 0.74rem; text-transform: capitalize; }
-.st-play { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(245, 158, 11, 0.16); color: var(--acc); font-size: 14px; }
+.st-play { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(245, 158, 11, 0.16); color: var(--acc); font-size: 14px; flex-shrink: 0; }
 .st.on .st-play { background: var(--acc); color: #1a1205; }
 .st-fav { position: absolute; top: 50%; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; transform: translateY(-50%); }
 .skel .logo, .skel i { background: linear-gradient(90deg, #142130 25%, #1d2d40 50%, #142130 75%); background-size: 200% 100%; animation: sk 1.2s infinite; }
@@ -74,5 +74,5 @@ h4 ion-icon { color: var(--acc); }
   .disc { width: 78px; height: 78px; }
   .now-info strong { font-size: 1.15rem; }
   .now-ctl { flex-basis: 100%; justify-content: center; }
-  .grid { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }

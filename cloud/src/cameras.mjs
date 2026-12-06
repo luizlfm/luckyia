@@ -21,15 +21,18 @@ function parseChallenge(header) {
   return out;
 }
 
-/** GET com autenticação Digest (o DVR responde 401 com o desafio; repetimos com a resposta). */
-async function digestFetch(url, username, password, signal) {
-  const first = await fetch(url, { signal });
-  if (first.status !== 401) return first;
-  const challenge = parseChallenge(first.headers.get('www-authenticate') || '');
-  try { await first.body?.cancel(); } catch { /* */ }
+/**
+ * Desafio Digest do DVR guardado por origem+usuário (vale enquanto o Worker estiver quente).
+ * Reaproveitar o nonce (com nc crescente) evita a viagem extra do 401 a cada foto.
+ */
+const challenges = new Map();
+
+async function digestHeader(url, username, password, entry) {
   const { pathname, search } = new URL(url);
   const uri = pathname + search;
-  const nc = '00000001';
+  const { challenge } = entry;
+  entry.nc += 1;
+  const nc = entry.nc.toString(16).padStart(8, '0');
   const cnonce = hex(crypto.getRandomValues(new Uint8Array(8)));
   const ha1 = await md5(`${username}:${challenge.realm}:${password}`);
   const ha2 = await md5(`GET:${uri}`);
@@ -40,7 +43,31 @@ async function digestFetch(url, username, password, signal) {
   let auth = `Digest username="${username}", realm="${challenge.realm}", nonce="${challenge.nonce}", uri="${uri}", response="${response}"`;
   if (qop) auth += `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"`;
   if (challenge.opaque) auth += `, opaque="${challenge.opaque}"`;
-  return fetch(url, { headers: { Authorization: auth }, signal });
+  return auth;
+}
+
+/** GET com autenticação Digest (o DVR responde 401 com o desafio; repetimos com a resposta). */
+async function digestFetch(url, username, password, signal) {
+  const key = `${new URL(url).origin}|${username}`;
+  const cached = challenges.get(key);
+  if (cached) {
+    const quick = await fetch(url, { headers: { Authorization: await digestHeader(url, username, password, cached) }, signal });
+    if (quick.status !== 401) return quick;
+    // nonce vencido: usa o desafio novo que veio nesta resposta
+    challenges.delete(key);
+    const header = quick.headers.get('www-authenticate') || '';
+    try { await quick.body?.cancel(); } catch { /* */ }
+    if (!/digest/i.test(header)) return fetch(url, { signal });
+    const entry = { challenge: parseChallenge(header), nc: 0 };
+    challenges.set(key, entry);
+    return fetch(url, { headers: { Authorization: await digestHeader(url, username, password, entry) }, signal });
+  }
+  const first = await fetch(url, { signal });
+  if (first.status !== 401) return first;
+  const entry = { challenge: parseChallenge(first.headers.get('www-authenticate') || ''), nc: 0 };
+  try { await first.body?.cancel(); } catch { /* */ }
+  challenges.set(key, entry);
+  return fetch(url, { headers: { Authorization: await digestHeader(url, username, password, entry) }, signal });
 }
 
 export function createCameras(env) {
@@ -49,10 +76,13 @@ export function createCameras(env) {
   async function status() {
     const list = await sites();
     const info = await getJson(env, 'cameras.tunnel', null);
+    const live = await getJson(env, 'cameras.live', null);
     return {
       configured: list.length > 0,
       cloud: true,
       bridge: info?.at ? { online: Date.now() - info.at < 30 * 60000, at: info.at } : null,
+      // vídeo ao vivo: ponte do celular de casa (túnel próprio); vale enquanto ela mandar sinal
+      live: live?.url && Date.now() - live.at < 12 * 60000 ? live.url : '',
       sites: list.map(publicSite),
       channels: list.flatMap((site) => Array.from({ length: site.channelCount }, (_, i) => ({
         channel: site.slot * SITE_STRIDE + i + 1, site: site.slot, local: i + 1, status: 'online', error: '',
@@ -78,6 +108,16 @@ export function createCameras(env) {
 
   return {
     status,
+
+    /** Para a ponte de vídeo do celular de casa (chave da ponte): DVRs com senha, para ler o RTSP. */
+    async deviceSites() {
+      const list = await sites();
+      return Promise.all(list.map(async (site) => ({
+        slot: site.slot, name: site.name, host: site.host, rtspPort: site.rtspPort || 554,
+        username: site.username, password: await open(env, site.password),
+        channelCount: site.channelCount, defaultQuality: site.defaultQuality || 'sd',
+      })));
+    },
 
     async configure(input) {
       const list = await sites();

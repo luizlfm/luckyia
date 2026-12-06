@@ -12,7 +12,7 @@
 }
 .mini-ov { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 18px; background: rgba(0, 0, 0, 0.45); opacity: 0; transition: opacity 0.15s; }
 .ytbox.mini:hover .mini-ov, .ytbox.mini.paused .mini-ov, .ytbox.mini.touch .mini-ov { opacity: 1; }
-.mo { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 18px; cursor: pointer; }
+.mo { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 .mo.mid { width: 52px; height: 52px; font-size: 24px; background: rgba(14, 165, 233, 0.9); box-shadow: 0 0 16px rgba(56, 189, 248, 0.7); }
 
 /* controles por cima do vídeo (estilo YouTube) */
@@ -68,7 +68,7 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
 @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
 
 .ctl { display: flex; align-items: center; gap: 10px; }
-.cb { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #7dd3fc; font-size: 22px; cursor: pointer; transition: color 0.15s, background 0.15s; }
+.cb { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #7dd3fc; font-size: 22px; cursor: pointer; transition: color 0.15s, background 0.15s; flex-shrink: 0; }
 .cb:hover:not(:disabled) { background: rgba(56, 189, 248, 0.12); color: #fff; }
 .cb:disabled { opacity: 0.3; cursor: default; }
 .cb.sm { width: 34px; height: 34px; font-size: 18px; }
